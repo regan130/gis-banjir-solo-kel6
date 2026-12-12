@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BPBD Kota Surakarta — Sistem Peringatan &amp; Evakuasi Banjir Solo Raya</title>
+
+    <!-- Geometric Display & Body Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Leaflet 1.9.4 -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""
+    />
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""
+    ></script>
+
+    <!-- Leaflet.draw 1.0.4 (untuk BPBD menggambar poligon zona rawan langsung di peta) -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+
+    <!-- Chart.js 4.4.6 (untuk grafik ketinggian air & okupansi evakuasi BPBD) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+
+    <!-- Bespoke BPBD Bento Design System -->
+    <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body class="select-none sm:select-auto">
+
+    <!-- ======================================================================
+         KANVAS PETA SPASIAL LAYAR PENUH (LATAR UTAMA UNTUK POV WARGA & ADMIN)
+         ====================================================================== -->
+    <div id="app-viewport" class="relative w-screen h-screen overflow-hidden">
+        <!-- Map Canvas Wrapper (full bleed di POV Warga, framed bento di POV Admin) -->
+        <div id="map-frame" class="absolute inset-0 transition-all duration-300">
+            <div id="map" class="w-full h-full"></div>
+        </div>
+
+        <!-- ==================================================================
+             TOAST NOTIFICATIONS (GLOBAL)
+             ================================================================== -->
+        <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[2500] pointer-events-none flex flex-col items-center gap-2 max-w-[92vw]"></div>
+
+        <!-- ==================================================================
+             POV 1: HALAMAN UTAMA PUBLIK / WARGA (DEFAULT SAAT WEB DIBUKA)
+             Bersih, peta layar penuh 100vw x 100vh, berfokus keselamatan warga
+             ================================================================== -->
+        <div id="view-warga" class="pointer-events-none fixed inset-0 z-[900]">
+
+            <!-- 1A. Header Kiri Atas: Logo BPBD Kota Surakarta + Identitas & Status Siaga -->
+            <header class="pointer-events-auto absolute top-4 left-4 bento-shell px-4 py-2.5 flex items-center gap-3.5 max-w-[calc(100vw-32px)] sm:max-w-[460px]">
+                <img
+                    src="/static/images/LogoBPBDSolo.png"
+                    alt="Logo BPBD Kota Surakarta"
+                    class="w-11 h-11 rounded-full object-contain shrink-0 bg-white p-0.5 shadow"
+                />
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-extrabold tracking-[0.14em] uppercase" style="color: var(--bpbd-orange);">
+                            BPBD Kota Surakarta
+                        </span>
+                        <span id="warga-status-badge" class="pill-status pill-AWAS text-[9.5px]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-current animate-ping"></span>
+                            MEMUAT...
+                        </span>
+                    </div>
+                    <h1 class="font-display text-sm sm:text-[15px] font-bold leading-tight truncate mt-0.5" style="color: var(--text-primary);">
+                        Sistem Peringatan &amp; Evakuasi Banjir
+                    </h1>
+                </div>
+            </header>
+
+            <!-- 1B. Floating Dock Kanan Atas: Sempadan 200m, Dark/Light Toggle, Login BPBD -->
+            <div class="pointer-events-auto absolute top-4 right-4 bento-dock px-2.5 py-2 flex items-center gap-2">
+                <button
+                    id="warga-btn-sempadan"
+                    type="button"
+                    title="Tampilkan / Sembunyikan Sempadan Sungai 200 m (ST_Buffer)"
+                    class="tactical-btn-ghost px-3 py-2 text-[11px] hidden md:inline-flex items-center gap-1.5"
+                >
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    Sempadan 200 m
+                </button>
+
+                <button
+                    id="warga-btn-theme"
+                    type="button"
+                    title="Ganti Dark / Light Mode & Basemap"
+                    class="tactical-btn-ghost w-9 h-9 flex items-center justify-center"
+                >
+                    <svg class="theme-icon-sun w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m0-11.314l1.414 1.414m11.314 11.314l-1.414-1.414M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <svg class="theme-icon-moon w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </button>
+
+                <button
+                    id="btn-open-login"
+                    type="button"
+                    class="tactical-btn-primary px-3.5 py-2 text-xs flex items-center gap-2"
+                >
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                    <span>Login Petugas BPBD</span>
+                </button>
+            </div>
+
+            <!-- 1C. Banner Early Warning System Real-Time (Polling dari tabel peringatan_dini) -->
+            <div
+                id="warga-ews-container"
+                class="pointer-events-auto hidden absolute top-[84px] left-1/2 -translate-x-1/2 w-[calc(100vw-32px)] max-w-[660px] z-[920]"
+            >
+                <div id="warga-ews-card" class="bento-card-red px-4 py-3 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-black/25 flex items-center justify-center shrink-0 mt-0.5">
+                        <svg class="w-5 h-5 text-white animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="warga-ews-level" class="text-[10px] font-extrabold uppercase tracking-wider bg-black/30 px-2 py-0.5 rounded-full">
+                                EARLY WARNING • AWAS
+                            </span>
+                            <span id="warga-ews-time" class="text-[10px] font-mono-code opacity-85"></span>
+                            <span id="warga-ews-counter" class="hidden text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full"></span>
+                        </div>
+                        <h2 id="warga-ews-title" class="font-display text-sm font-bold leading-snug mt-1"></h2>
+                        <p id="warga-ews-msg" class="text-xs opacity-95 mt-0.5 leading-relaxed"></p>
+                        <div class="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+                            <p id="warga-ews-wilayah" class="text-[11px] font-semibold opacity-90"></p>
+                            <button id="warga-ews-next" type="button" class="hidden text-[10px] font-bold underline hover:opacity-80">
+                                Peringatan berikutnya →
+                            </button>
+                        </div>
+                    </div>
+                    <button id="warga-ews-close" type="button" title="Tutup sementara" class="p-1 rounded-lg hover:bg-black/20 text-white/90">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 1D. Panel Aksi Cepat Warga (Floating Bento Action Card — Kiri Bawah) -->
+            <div class="pointer-events-auto absolute bottom-5 left-4 w-[calc(100vw-32px)] sm:w-[390px] max-h-[calc(100vh-170px)] flex flex-col">
+                <div class="bento-shell relative pt-7 pb-4 px-4 flex flex-col max-h-full">
+                    <!-- Top-Center Circular Cutout Notch Badge -->
+                    <div class="card-notch-badge" title="Aksi Cepat Evakuasi Warga">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </div>
+
+                    <!-- Scrollable body -->
+                    <div class="overflow-y-auto tactical-scroll space-y-3 pr-0.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-[10px] font-extrabold uppercase tracking-[0.14em]" style="color: var(--bpbd-orange);">
+                                    Layanan Keselamatan Warga
+                                </p>
+                                <h2 class="font-display text-lg font-bold leading-tight mt-0.5">
+                                    Cari Posko Evakuasi Terdekat
+                                </h2>
+                            </div>
+                            <button id="warga-toggle-card" type="button" class="tactical-btn-ghost px-2.5 py-1 text-[10px]">
+                                Ringkas
+                            </button>
+                        </div>
+
+                        <div id="warga-card-body" class="space-y-3">
+                            <!-- Info Lokasi Warga + 2 Tombol Penentuan Lokasi -->
+                            <div class="rounded-2xl p-3 border" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                <div class="flex items-center justify-between text-[11px] mb-2">
+                                    <span style="color: var(--text-secondary);" class="font-semibold">Lokasi Anda Saat Ini</span>
+                                    <span id="warga-coords-display" class="font-mono-code text-[10.5px] font-semibold" style="color: var(--bpbd-orange);">
+                                        Belum ditentukan
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="btn-warga-gps" type="button" class="tactical-btn-ghost py-2 px-2.5 text-[11.5px] flex items-center justify-center gap-1.5">
+                                        <svg class="w-3.5 h-3.5" style="color: var(--bpbd-orange);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                            <circle cx="12" cy="12" r="3" />
+                                            <path stroke-linecap="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2" />
+                                        </svg>
+                                        Gunakan GPS Saya
+                                    </button>
+                                    <button id="btn-warga-pick-map" type="button" class="tactical-btn-ghost py-2 px-2.5 text-[11.5px] flex items-center justify-center gap-1.5">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
+                                        </svg>
+                                        <span id="warga-pick-label">Klik di Peta</span>
+                                    </button>
+                                </div>
+                                <p id="warga-zona-alert" class="hidden mt-2 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-red-600/20 text-red-400 border border-red-500/40"></p>
+                            </div>
+
+                            <!-- Tombol Utama EVAKUASI SEKARANG -->
+                            <button
+                                id="btn-evakuasi-sekarang"
+                                type="button"
+                                class="w-full py-3.5 px-4 rounded-2xl font-display font-bold text-sm tracking-wide uppercase flex items-center justify-center gap-2.5 shadow-lg transition active:scale-[0.98]"
+                                style="background: linear-gradient(90deg, #D92B2B 0%, #E87A24 100%); color: #FFFFFF;"
+                            >
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                </svg>
+                                Evakuasi Sekarang
+                            </button>
+
+                            <!-- Kartu Rekomendasi Posko Terdekat (muncul setelah lokasi/Evakuasi diklik) -->
+                            <div id="warga-nearest-result" class="hidden bento-card-contrast p-3.5 space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span class="text-[9.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600">
+                                            Posko Terdekat Tersedia
+                                        </span>
+                                        <h3 id="warga-posko-nama" class="font-display text-base font-bold leading-snug mt-1"></h3>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span id="warga-posko-jarak" class="font-display text-lg font-bold block leading-none" style="color: var(--bpbd-orange);"></span>
+                                        <span class="text-[10px]" style="color: var(--text-contrast-muted);">jarak lurus</span>
+                                    </div>
+                                </div>
+
+                                <!-- Kapasitas Bar -->
+                                <div>
+                                    <div class="flex justify-between text-[11px] font-semibold mb-1">
+                                        <span id="warga-posko-sisa"></span>
+                                        <span id="warga-posko-okupansi" class="font-mono-code"></span>
+                                    </div>
+                                    <div class="w-full h-2 rounded-full bg-black/15 overflow-hidden">
+                                        <div id="warga-posko-bar" class="h-full rounded-full transition-all duration-300" style="background: var(--bpbd-orange); width: 50%;"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Tombol Navigasi Resmi Google Maps -->
+                                <a
+                                    id="warga-gmaps-link"
+                                    href="#"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition"
+                                    style="background: var(--bpbd-orange); color: #12151C;"
+                                >
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                                    </svg>
+                                    Buka Rute di Google Maps
+                                </a>
+                            </div>
+
+                            <!-- Slider Radius Posko (ST_DWithin 500 m - 5.000 m untuk Warga & Demo Kuliah) -->
+                            <div class="rounded-2xl p-3 border space-y-2" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold">Alternatif Posko dalam Radius</span>
+                                    <span id="warga-radius-val" class="font-mono-code text-xs font-bold" style="color: var(--bpbd-orange);">2.000 m</span>
+                                </div>
+                                <input
+                                    id="warga-radius-slider"
+                                    type="range"
+                                    min="500"
+                                    max="5000"
+                                    step="100"
+                                    value="2000"
+                                    class="bpbd-slider"
+                                />
+                                <div class="flex justify-between text-[9.5px] font-mono-code" style="color: var(--text-muted);">
+                                    <span>500 m</span>
+                                    <span>2.000 m</span>
+                                    <span>3.500 m</span>
+                                    <span>5.000 m</span>
+                                </div>
+                                <div id="warga-radius-list" class="space-y-1.5 max-h-[145px] overflow-y-auto tactical-scroll pt-1">
+                                    <p class="text-[11px] text-center py-2" style="color: var(--text-muted);">
+                                        Tentukan lokasi Anda atau klik peta untuk mencari posko (<code class="font-mono-code">ST_DWithin</code>).
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1E. Legenda Kompak Kanan Bawah (POV Warga) -->
+            <div class="pointer-events-auto hidden md:block absolute bottom-5 right-14 bento-dock px-3.5 py-2.5 text-[10.5px]">
+                <div class="flex items-center gap-3.5 flex-wrap">
+                    <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span> AWAS</span>
+                    <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full" style="background:#E87A24;"></span> SIAGA</span>
+                    <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span> WASPADA</span>
+                    <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-green-500"></span> NORMAL</span>
+                    <span class="flex items-center gap-1.5 font-semibold"><span class="w-3 h-3 rounded bg-[#1E2433] border border-white inline-block"></span> Posko</span>
+                    <span class="flex items-center gap-1.5 font-semibold"><span class="w-3.5 h-1 rounded bg-sky-500 inline-block"></span> Bengawan Solo</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================================================================
+             POV 2: COMMAND CENTER & BENTO DASHBOARD ADMIN BPBD KOTA SURAKARTA
+             Terinspirasi langsung dari arsitektur Bento Grid Udp.
+             ================================================================== -->
+        <div id="view-admin" class="hidden pointer-events-none fixed inset-0 z-[950] p-3">
+
+            <!-- 2A. SLIM LEFT ICON RAIL (Navigasi 4 Modul + Utilitas) -->
+            <nav class="pointer-events-auto absolute top-3 left-3 bottom-3 w-[68px] icon-rail py-3.5 flex flex-col items-center justify-between z-[990]">
+                <!-- Brand Crest -->
+                <div class="flex flex-col items-center gap-4">
+                    <button id="rail-logo-home" type="button" title="BPBD Kota Surakarta — Overview" class="p-0.5 rounded-full bg-white shadow-md hover:scale-105 transition">
+                        <img src="/static/images/LogoBPBDSolo.png" alt="BPBD Solo" class="w-10 h-10 rounded-full object-contain" />
+                    </button>
+
+                    <div class="w-7 h-px" style="background: var(--border-hairline);"></div>
+
+                    <!-- 4 Module Buttons -->
+                    <div class="flex flex-col items-center gap-2.5">
+                        <button data-admin-module="overview" class="rail-btn active" title="1. Overview &amp; Peta Taktis">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                            </svg>
+                        </button>
+                        <button data-admin-module="manajemen" class="rail-btn" title="2. Manajemen Zona, Posko &amp; Sensor">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                        </button>
+                        <button data-admin-module="statistik" class="rail-btn" title="3. Grafik Sensor &amp; Evakuasi (Chart.js)">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                        </button>
+                        <button data-admin-module="broadcast" class="rail-btn" title="4. Broadcast Early Warning ke Warga">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                            </svg>
+                            <span id="rail-warning-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center">1</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bottom Rail Actions -->
+                <div class="flex flex-col items-center gap-2">
+                    <button id="admin-btn-sql" type="button" class="rail-btn" title="Inspektor 5 Query Spasial PostGIS">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                        </svg>
+                    </button>
+                    <button id="admin-btn-theme" type="button" class="rail-btn" title="Ganti Dark / Light Mode">
+                        <svg class="theme-icon-sun w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m0-11.314l1.414 1.414m11.314 11.314l-1.414-1.414M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        <svg class="theme-icon-moon w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                        </svg>
+                    </button>
+                    <button id="admin-btn-logout" type="button" class="rail-btn hover:!bg-red-600 hover:!text-white" title="Logout — Kembali ke POV Warga">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- 2B. TOP-RIGHT FLOATING UTILITY DOCK (Notch Dock ala Udp.) -->
+            <div class="pointer-events-auto absolute top-3 right-3 bento-dock px-3 py-2 flex items-center gap-2 z-[980]">
+                <span class="hidden lg:inline-flex items-center gap-1.5 text-[10.5px] font-mono-code font-semibold px-2.5 py-1 rounded-lg" style="background: var(--bg-inset); color: var(--text-secondary);">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="admin-postgis-tag">PostGIS 3.4 • SRID 4326</span>
+                </span>
+                <button id="admin-toggle-sempadan" type="button" class="tactical-btn-ghost px-2.5 py-1.5 text-[11px] flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    Sempadan 200 m
+                </button>
+                <button id="admin-toggle-awas-lines" type="button" class="tactical-btn-ghost px-2.5 py-1.5 text-[11px] flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    Rute AWAS
+                </button>
+                <button id="admin-btn-reset-demo" type="button" title="Reset status sensor ke awal" class="tactical-btn-ghost px-2.5 py-1.5 text-[11px] hidden sm:inline-flex">
+                    Reset Demo
+                </button>
+                <div class="hidden md:flex items-center gap-2 pl-2 border-l" style="border-color: var(--border-hairline);">
+                    <div class="text-right leading-tight">
+                        <p class="text-[11px] font-bold">Pusdalops BPBD</p>
+                        <p class="text-[9.5px]" style="color: var(--bpbd-orange);">Kota Surakarta</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==============================================================
+                 MODUL 1 ADMIN: OVERVIEW & PETA TAKTIS (BENTO GRID ALA Udp.)
+                 ============================================================== -->
+            <section id="admin-mod-overview" class="admin-module pointer-events-none absolute inset-0">
+                <!-- Left Floating Hero Column (Hero Info + High-Contrast Critical Highlight Card) -->
+                <div class="pointer-events-auto absolute top-3 left-[84px] bottom-3 w-[330px] max-w-[calc(100vw-104px)] flex flex-col justify-between gap-4 z-[970]">
+                    <!-- Top Hero Info Bento Card -->
+                    <div class="bento-shell p-5 flex-1 flex flex-col justify-between overflow-y-auto tactical-scroll">
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-[0.15em]" style="color: var(--bpbd-orange);">
+                                    BPBD Kota Surakarta
+                                </span>
+                                <span id="admin-highest-status" class="pill-status pill-AWAS">AWAS</span>
+                            </div>
+
+                            <!-- Large Editorial Geometric Display Heading (ala "District of Inazuma") -->
+                            <div>
+                                <h1 class="font-display text-[32px] leading-[1.06] font-semibold tracking-tight">
+                                    Monitoring Banjir Solo Raya
+                                </h1>
+                                <p class="text-xs mt-2.5 leading-relaxed" style="color: var(--text-secondary);">
+                                    Pusat kendali spasial koridor <strong style="color: var(--text-primary);">Sungai Bengawan Solo</strong> — pemantauan tinggi muka air, analisis zona rawan PostGIS, dan komando evakuasi warga.
+                                </p>
+                            </div>
+
+                            <!-- Sensor Status Strip (4 Compact Telemetry Pills) -->
+                            <div class="grid grid-cols-4 gap-1.5 pt-1">
+                                <div class="rounded-xl p-2 text-center border" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                    <p class="font-display text-lg font-bold text-red-500" id="ov-cnt-awas">0</p>
+                                    <p class="text-[9px] font-bold uppercase" style="color: var(--text-muted);">Awas</p>
+                                </div>
+                                <div class="rounded-xl p-2 text-center border" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                    <p class="font-display text-lg font-bold" style="color: var(--bpbd-orange);" id="ov-cnt-siaga">0</p>
+                                    <p class="text-[9px] font-bold uppercase" style="color: var(--text-muted);">Siaga</p>
+                                </div>
+                                <div class="rounded-xl p-2 text-center border" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                    <p class="font-display text-lg font-bold text-yellow-400" id="ov-cnt-waspada">0</p>
+                                    <p class="text-[9px] font-bold uppercase" style="color: var(--text-muted);">Waspada</p>
+                                </div>
+                                <div class="rounded-xl p-2 text-center border" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                    <p class="font-display text-lg font-bold text-emerald-500" id="ov-cnt-normal">0</p>
+                                    <p class="text-[9px] font-bold uppercase" style="color: var(--text-muted);">Normal</p>
+                                </div>
+                            </div>
+
+                            <!-- Active Early Warning Mini-Card -->
+                            <div id="ov-active-warning" class="rounded-2xl p-3 border" style="background: var(--bpbd-red-soft); border-color: rgba(217, 43, 43, 0.35);">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-red-400">Siaran Early Warning Aktif</span>
+                                    <button type="button" data-jump-module="broadcast" class="text-[10px] font-bold underline" style="color: var(--bpbd-orange);">Kelola</button>
+                                </div>
+                                <p id="ov-warning-title" class="text-xs font-bold mt-1 leading-snug">Memuat peringatan...</p>
+                                <p id="ov-warning-wilayah" class="text-[10.5px] mt-0.5" style="color: var(--text-secondary);"></p>
+                            </div>
+                        </div>
+
+                        <!-- Quick Spatial Shortcuts -->
+                        <div class="pt-3 mt-3 border-t flex items-center justify-between text-[11px]" style="border-color: var(--border-hairline);">
+                            <span style="color: var(--text-secondary);">Sensor di Zona Rawan: <strong id="ov-sensor-in-zone" style="color: var(--text-primary);">—</strong></span>
+                            <button type="button" data-jump-module="manajemen" class="font-bold hover:underline" style="color: var(--bpbd-orange);">
+                                Edit Spasial →
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bottom-Left Critical Sensor Highlight Card (Tribute to "Narukami Island" Notch Card!) -->
+                    <div class="bento-card-contrast p-4 pt-6 shrink-0">
+                        <div class="card-notch-badge is-critical" title="Sensor Paling Kritis Saat Ini">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                            </svg>
+                        </div>
+                        <div class="flex items-stretch justify-between gap-3">
+                            <div class="min-w-0 flex-1 flex flex-col justify-between">
+                                <div>
+                                    <span class="text-[9.5px] font-extrabold uppercase tracking-wider" style="color: var(--bpbd-red);">
+                                        Titik Paling Kritis
+                                    </span>
+                                    <h3 id="ov-critical-name" class="font-display text-lg font-bold leading-tight mt-0.5 truncate">
+                                        Sensor Bendung Semanggi
+                                    </h3>
+                                    <p id="ov-critical-meta" class="text-[11px] mt-1" style="color: var(--text-contrast-muted);">
+                                        TMA 278 cm • Status AWAS
+                                    </p>
+                                </div>
+                                <p id="ov-critical-posko" class="text-[11px] font-semibold mt-2.5 truncate">
+                                    Posko terdekat: —
+                                </p>
+                            </div>
+                            <button
+                                id="btn-focus-critical"
+                                type="button"
+                                class="w-[64px] rounded-2xl flex flex-col items-center justify-center gap-1 text-[10px] font-extrabold uppercase tracking-wider shrink-0 transition hover:opacity-90"
+                                style="background: #12151C; color: #FFFFFF;"
+                            >
+                                <span>Fokus</span>
+                                <span class="text-sm leading-none">→</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom-Right 2x2 Bento Stat Grid (Exact Udp. 4-Card Architectural Layout!) -->
+                <div class="pointer-events-auto hidden md:grid grid-cols-2 gap-3 absolute bottom-3 right-3 w-[356px] z-[970]">
+                    <!-- Stat 1: Tinggi Muka Air Tertinggi (Dark Matte) -->
+                    <div class="bento-card p-4 flex flex-col justify-between min-h-[116px]">
+                        <span class="text-[11px] font-semibold" style="color: var(--text-secondary);">Tinggi Muka Air Maks</span>
+                        <div>
+                            <div class="font-display text-[32px] font-bold leading-none" id="stat-tma-max">—</div>
+                            <p class="text-[10.5px] truncate mt-1.5" style="color: var(--text-muted);" id="stat-tma-sensor">—</p>
+                        </div>
+                    </div>
+
+                    <!-- Stat 2: Total Warga Terevakuasi (Hero Accent BPBD Orange #E87A24!) -->
+                    <div class="bento-card-orange p-4 flex flex-col justify-between min-h-[116px]">
+                        <span class="text-[11px] font-extrabold text-[#12151C]/80">Warga Terevakuasi</span>
+                        <div>
+                            <div class="font-display text-[32px] font-bold leading-none text-[#12151C]" id="stat-evac-total">—</div>
+                            <p class="text-[10.5px] font-bold text-[#12151C]/75 mt-1.5" id="stat-evac-sub">—</p>
+                        </div>
+                    </div>
+
+                    <!-- Stat 3: Sensor Berstatus AWAS / SIAGA (High-Contrast White / Navy!) -->
+                    <div class="bento-card-contrast p-4 flex flex-col justify-between min-h-[116px]">
+                        <span class="text-[11px] font-semibold" style="color: var(--text-contrast-muted);">Sensor AWAS / SIAGA</span>
+                        <div>
+                            <div class="font-display text-[32px] font-bold leading-none" id="stat-kritis-total">—</div>
+                            <p class="text-[10.5px] font-semibold mt-1.5" style="color: var(--bpbd-red);" id="stat-kritis-sub">—</p>
+                        </div>
+                    </div>
+
+                    <!-- Stat 4: Total Luas Zona Rawan (Dark Matte) -->
+                    <div class="bento-card p-4 flex flex-col justify-between min-h-[116px]">
+                        <span class="text-[11px] font-semibold" style="color: var(--text-secondary);">Total Luas Zona Rawan</span>
+                        <div>
+                            <div class="font-display text-[32px] font-bold leading-none" id="stat-luas-ha">—</div>
+                            <p class="text-[10.5px] mt-1.5" style="color: var(--text-muted);" id="stat-luas-sub">ST_Area (Hektare)</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==============================================================
+                 MODUL 2 ADMIN: MANAJEMEN SPASIAL (ZONA RAWAN, POSKO, SENSOR)
+                 Workbench kiri + peta interaktif penuh di kanan (Leaflet.draw)
+                 ============================================================== -->
+            <section id="admin-mod-manajemen" class="admin-module hidden pointer-events-none absolute inset-0">
+                <div class="pointer-events-auto absolute top-3 left-[84px] bottom-3 w-[410px] max-w-[calc(100vw-104px)] bento-shell flex flex-col overflow-hidden z-[975]">
+                    <!-- Workbench Header -->
+                    <div class="px-5 pt-4 pb-3 border-b" style="border-color: var(--border-hairline);">
+                        <p class="text-[10px] font-extrabold uppercase tracking-[0.14em]" style="color: var(--bpbd-orange);">
+                            Modul 2 • Manajemen Spasial PostGIS
+                        </p>
+                        <h2 class="font-display text-xl font-bold mt-0.5">Zona Rawan, Posko &amp; Sensor</h2>
+
+                        <!-- 3 Sub-Tabs -->
+                        <div class="grid grid-cols-3 gap-1.5 mt-3 p-1 rounded-xl" style="background: var(--bg-inset);">
+                            <button data-mgmt-tab="zona" class="mgmt-tab-btn py-1.5 rounded-lg text-xs font-bold transition" style="background: var(--bpbd-orange); color: #12151C;">
+                                Zona Rawan
+                            </button>
+                            <button data-mgmt-tab="posko" class="mgmt-tab-btn py-1.5 rounded-lg text-xs font-bold transition" style="color: var(--text-secondary);">
+                                Posko
+                            </button>
+                            <button data-mgmt-tab="sensor" class="mgmt-tab-btn py-1.5 rounded-lg text-xs font-bold transition" style="color: var(--text-secondary);">
+                                Sensor TMA
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scrollable Sub-Tab Body -->
+                    <div class="flex-1 overflow-y-auto tactical-scroll p-4 space-y-4">
+
+                        <!-- SUB-TAB 2.1: ZONA RAWAN BANJIR (LEAFLET.DRAW + COLOR PICKER BERTINGKAT) -->
+                        <div id="mgmt-pane-zona" class="mgmt-pane space-y-4">
+                            <form id="form-zona" class="rounded-2xl p-3.5 border space-y-3" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                <div class="flex items-center justify-between">
+                                    <h3 id="form-zona-heading" class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--bpbd-orange);">
+                                        Tambah Zona Rawan Baru
+                                    </h3>
+                                    <button id="btn-zona-cancel-edit" type="button" class="hidden text-[11px] font-bold underline" style="color: var(--text-secondary);">
+                                        Batal Edit
+                                    </button>
+                                </div>
+                                <input type="hidden" id="zona-edit-id" value="" />
+
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Nama Wilayah / Koridor Zona</label>
+                                    <input id="zona-nama" type="text" required placeholder="Misal: Zona Genangan Kali Pepe — Gandekan" class="tactical-input" />
+                                </div>
+
+                                <!-- Tingkat Bahaya + Preset Warna Bertingkat -->
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1.5" style="color: var(--text-secondary);">Tingkat Bahaya &amp; Preset Warna Bertingkat</label>
+                                    <div class="grid grid-cols-4 gap-1.5">
+                                        <button type="button" data-zona-preset="RENDAH|#FACC15|0.25" class="zona-preset-btn py-1.5 px-1 rounded-xl border text-[10px] font-extrabold flex flex-col items-center gap-1" style="border-color: var(--border-strong);">
+                                            <span class="w-4 h-4 rounded-full" style="background:#FACC15;"></span>
+                                            RENDAH
+                                        </button>
+                                        <button type="button" data-zona-preset="SEDANG|#E87A24|0.32" class="zona-preset-btn py-1.5 px-1 rounded-xl border text-[10px] font-extrabold flex flex-col items-center gap-1" style="border-color: var(--bpbd-orange);">
+                                            <span class="w-4 h-4 rounded-full" style="background:#E87A24;"></span>
+                                            SEDANG
+                                        </button>
+                                        <button type="button" data-zona-preset="TINGGI|#D92B2B|0.38" class="zona-preset-btn py-1.5 px-1 rounded-xl border text-[10px] font-extrabold flex flex-col items-center gap-1" style="border-color: var(--border-strong);">
+                                            <span class="w-4 h-4 rounded-full" style="background:#D92B2B;"></span>
+                                            TINGGI
+                                        </button>
+                                        <button type="button" data-zona-preset="KRITIS|#7F1D1D|0.46" class="zona-preset-btn py-1.5 px-1 rounded-xl border text-[10px] font-extrabold flex flex-col items-center gap-1" style="border-color: var(--border-strong);">
+                                            <span class="w-4 h-4 rounded-full" style="background:#7F1D1D;"></span>
+                                            KRITIS
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Tingkat</label>
+                                        <select id="zona-tingkat" class="tactical-input">
+                                            <option value="RENDAH">RENDAH</option>
+                                            <option value="SEDANG" selected>SEDANG</option>
+                                            <option value="TINGGI">TINGGI</option>
+                                            <option value="KRITIS">KRITIS</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Warna Kustom</label>
+                                        <div class="flex items-center gap-1.5">
+                                            <input id="zona-warna" type="color" value="#E87A24" class="w-9 h-9 rounded-lg border-0 bg-transparent cursor-pointer shrink-0" />
+                                            <span id="zona-warna-hex" class="font-mono-code text-[10.5px] font-bold">#E87A24</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Opasitas <span id="zona-opasitas-val">0.35</span></label>
+                                        <input id="zona-opasitas" type="range" min="0.15" max="0.80" step="0.05" value="0.35" class="bpbd-slider mt-2" />
+                                    </div>
+                                </div>
+
+                                <!-- Metode Geometri Poligon: Leaflet.draw ATAU Buffer Titik -->
+                                <div id="zona-geom-section" class="space-y-2 pt-1 border-t" style="border-color: var(--border-hairline);">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[11px] font-bold">Metode Pembuatan Poligon</span>
+                                        <div class="flex gap-1">
+                                            <button type="button" id="btn-geom-mode-draw" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background: var(--bpbd-orange); color: #12151C;">Leaflet.draw</button>
+                                            <button type="button" id="btn-geom-mode-buffer" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background: var(--bg-card-elevated); color: var(--text-secondary);">ST_Buffer</button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Mode Draw -->
+                                    <div id="zona-mode-draw-box" class="space-y-2">
+                                        <div class="flex gap-2">
+                                            <button type="button" id="btn-start-draw-polygon" class="flex-1 tactical-btn-ghost py-2 px-3 text-xs flex items-center justify-center gap-1.5">
+                                                <svg class="w-4 h-4" style="color: var(--bpbd-orange);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                                                </svg>
+                                                Gambar Poligon di Peta
+                                            </button>
+                                            <button type="button" id="btn-clear-drawn-polygon" class="tactical-btn-ghost px-2.5 py-2 text-[11px]">
+                                                Hapus Draft
+                                            </button>
+                                        </div>
+                                        <p id="zona-draw-status" class="text-[11px] font-mono-code" style="color: var(--text-muted);">
+                                            Belum ada poligon digambar. Klik tombol di atas lalu klik titik-titik sudut di peta.
+                                        </p>
+                                    </div>
+
+                                    <!-- Mode Buffer -->
+                                    <div id="zona-mode-buffer-box" class="hidden space-y-2">
+                                        <div class="grid grid-cols-3 gap-1.5">
+                                            <input id="zona-buf-lat" type="number" step="any" placeholder="Lat" class="tactical-input font-mono-code text-[11px]" />
+                                            <input id="zona-buf-lon" type="number" step="any" placeholder="Lon" class="tactical-input font-mono-code text-[11px]" />
+                                            <input id="zona-buf-rad" type="number" min="50" max="5000" value="350" placeholder="Radius m" class="tactical-input font-mono-code text-[11px]" />
+                                        </div>
+                                        <button type="button" id="btn-pick-zona-buffer" class="w-full tactical-btn-ghost py-1.5 text-[11px]">
+                                            Klik Titik Pusat Buffer di Peta
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="submit" id="btn-submit-zona" class="w-full tactical-btn-primary py-2.5 text-xs">
+                                    Simpan Zona Rawan ke PostGIS
+                                </button>
+                            </form>
+
+                            <!-- Daftar Zona Rawan Aktif -->
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--text-secondary);">Daftar Zona Rawan</h3>
+                                    <span id="mgmt-zona-count" class="font-mono-code text-[11px] font-bold" style="color: var(--bpbd-orange);">0 Zona</span>
+                                </div>
+                                <div id="mgmt-zona-list" class="space-y-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 2.2: POSKO EVAKUASI (TAMBAH & UPDATE PENGUNGSI) -->
+                        <div id="mgmt-pane-posko" class="mgmt-pane hidden space-y-4">
+                            <form id="form-posko" class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                <div class="flex items-center justify-between">
+                                    <h3 id="form-posko-heading" class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--bpbd-orange);">
+                                        Tambah Posko Evakuasi Baru
+                                    </h3>
+                                    <button id="btn-posko-cancel-edit" type="button" class="hidden text-[11px] font-bold underline" style="color: var(--text-secondary);">Batal</button>
+                                </div>
+                                <input type="hidden" id="posko-edit-id" value="" />
+                                <input id="posko-nama" type="text" required placeholder="Nama Posko (mis. Posko Balai Kel. Sewu)" class="tactical-input" />
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Kapasitas Maks (Jiwa)</label>
+                                        <input id="posko-kapasitas" type="number" min="10" max="10000" value="150" required class="tactical-input font-mono-code" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Pengungsi Terisi (Jiwa)</label>
+                                        <input id="posko-terisi" type="number" min="0" max="10000" value="0" required class="tactical-input font-mono-code" />
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="posko-lat" type="number" step="any" required placeholder="Latitude (-7.57...)" class="tactical-input font-mono-code text-[11px]" />
+                                    <input id="posko-lon" type="number" step="any" required placeholder="Longitude (110.82...)" class="tactical-input font-mono-code text-[11px]" />
+                                </div>
+                                <button type="button" id="btn-pick-posko-map" class="w-full tactical-btn-ghost py-2 text-xs">
+                                    Klik Lokasi Posko di Peta
+                                </button>
+                                <button type="submit" id="btn-submit-posko" class="w-full tactical-btn-primary py-2.5 text-xs">
+                                    Simpan Posko Evakuasi
+                                </button>
+                            </form>
+
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--text-secondary);">Daftar Posko &amp; Okupansi</h3>
+                                    <span id="mgmt-posko-count" class="font-mono-code text-[11px] font-bold" style="color: var(--bpbd-orange);">0 Posko</span>
+                                </div>
+                                <div id="mgmt-posko-list" class="space-y-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 2.3: SENSOR TINGGI MUKA AIR (TMA) -->
+                        <div id="mgmt-pane-sensor" class="mgmt-pane hidden space-y-4">
+                            <form id="form-sensor" class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--bg-inset); border-color: var(--border-hairline);">
+                                <div class="flex items-center justify-between">
+                                    <h3 id="form-sensor-heading" class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--bpbd-orange);">
+                                        Tambah Sensor TMA Baru
+                                    </h3>
+                                    <button id="btn-sensor-cancel-edit" type="button" class="hidden text-[11px] font-bold underline" style="color: var(--text-secondary);">Batal</button>
+                                </div>
+                                <input type="hidden" id="sensor-edit-id" value="" />
+                                <input id="sensor-nama" type="text" required placeholder="Nama Sensor (mis. Sensor Pintu Air Demangan)" class="tactical-input" />
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Status Siaga</label>
+                                        <select id="sensor-status" class="tactical-input">
+                                            <option value="NORMAL">NORMAL</option>
+                                            <option value="WASPADA">WASPADA</option>
+                                            <option value="SIAGA">SIAGA</option>
+                                            <option value="AWAS">AWAS</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10.5px] font-semibold mb-1" style="color: var(--text-secondary);">Tinggi Air (cm)</label>
+                                        <input id="sensor-tma" type="number" min="0" max="1000" value="125" required class="tactical-input font-mono-code" />
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="sensor-lat" type="number" step="any" required placeholder="Latitude" class="tactical-input font-mono-code text-[11px]" />
+                                    <input id="sensor-lon" type="number" step="any" required placeholder="Longitude" class="tactical-input font-mono-code text-[11px]" />
+                                </div>
+                                <button type="button" id="btn-pick-sensor-map" class="w-full tactical-btn-ghost py-2 text-xs">
+                                    Klik Titik Sensor di Peta
+                                </button>
+                                <button type="submit" id="btn-submit-sensor" class="w-full tactical-btn-primary py-2.5 text-xs">
+                                    Simpan Sensor TMA
+                                </button>
+                            </form>
+
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-xs font-extrabold uppercase tracking-wider" style="color: var(--text-secondary);">Daftar Sensor &amp; Update Cepat</h3>
+                                    <span id="mgmt-sensor-count" class="font-mono-code text-[11px] font-bold" style="color: var(--bpbd-orange);">0 Sensor</span>
+                                </div>
+                                <div id="mgmt-sensor-list" class="space-y-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==============================================================
+                 MODUL 3 ADMIN: STATISTIK DETAIL & GRAFIK CHART.JS
+                 ============================================================== -->
+            <section id="admin-mod-statistik" class="admin-module hidden pointer-events-auto absolute top-[62px] left-[84px] right-3 bottom-3 bento-shell p-5 overflow-y-auto tactical-scroll z-[975]">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div>
+                        <p class="text-[10px] font-extrabold uppercase tracking-[0.15em]" style="color: var(--bpbd-orange);">
+                            Modul 3 • Analitik Hidrologi &amp; Evakuasi BPBD
+                        </p>
+                        <h2 class="font-display text-2xl font-bold mt-0.5">
+                            Grafik Ketinggian Muka Air &amp; Okupansi Posko Evakuasi
+                        </h2>
+                    </div>
+                    <button id="btn-refresh-charts" type="button" class="tactical-btn-primary px-4 py-2 text-xs">
+                        Muat Ulang Data Grafik
+                    </button>
+                </div>
+
+                <!-- Baris 1: 2 Grafik Utama (TMA 20 Sensor + Tren 6 Jam Sensor Terpilih) -->
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
+                    <div class="xl:col-span-7 bento-card p-4 flex flex-col">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="font-display text-base font-bold">Ketinggian Muka Air Seluruh Sensor (cm)</h3>
+                                <p class="text-[11px]" style="color: var(--text-secondary);">Garis batas ambang: Waspada 150 cm • Siaga 200 cm • Awas 250 cm</p>
+                            </div>
+                        </div>
+                        <div class="relative h-[290px] w-full">
+                            <canvas id="chart-sensor-all"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="xl:col-span-5 bento-card p-4 flex flex-col">
+                        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                            <div>
+                                <h3 class="font-display text-base font-bold">Tren Riwayat TMA (6 Jam)</h3>
+                                <p class="text-[11px]" style="color: var(--text-secondary);">Sumber: tabel <code class="font-mono-code">riwayat_sensor</code></p>
+                            </div>
+                            <select id="chart-sensor-select" class="tactical-input !w-auto max-w-[205px] !py-1.5 text-xs"></select>
+                        </div>
+                        <div class="relative h-[290px] w-full">
+                            <canvas id="chart-sensor-trend"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Baris 2: Grafik Okupansi Posko + Quick Update Pengungsi -->
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-4">
+                    <div class="xl:col-span-8 bento-card p-4">
+                        <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                            <div>
+                                <h3 class="font-display text-base font-bold">Warga Terevakuasi vs Sisa Kapasitas per Posko</h3>
+                                <p class="text-[11px]" style="color: var(--text-secondary);">Perbandingan jumlah pengungsi saat ini (<span style="color: var(--bpbd-orange);">Oranye</span>) dengan kapasitas tersedia</p>
+                            </div>
+                            <span id="chart-evac-summary" class="font-mono-code text-xs font-bold px-3 py-1 rounded-full" style="background: var(--bpbd-orange-soft); color: var(--bpbd-orange);">—</span>
+                        </div>
+                        <div class="relative h-[320px] w-full">
+                            <canvas id="chart-posko-evac"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Quick Update Pengungsi Posko -->
+                    <div class="xl:col-span-4 bento-card p-4 flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <div>
+                                <p class="text-[10px] font-extrabold uppercase tracking-wider" style="color: var(--bpbd-orange);">Update Cepat Lapangan</p>
+                                <h3 class="font-display text-base font-bold mt-0.5">Perbarui Jumlah Pengungsi Posko</h3>
+                                <p class="text-[11px] mt-1" style="color: var(--text-secondary);">
+                                    Perubahan langsung tersimpan ke PostgreSQL dan memperbarui sisa kapasitas pada POV Warga serta grafik okupansi.
+                                </p>
+                            </div>
+                            <form id="form-quick-evac" class="space-y-3 pt-1">
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Pilih Posko Evakuasi</label>
+                                    <select id="quick-evac-posko" class="tactical-input"></select>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Terisi (Jiwa)</label>
+                                        <input id="quick-evac-terisi" type="number" min="0" class="tactical-input font-mono-code" required />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Kapasitas Maks</label>
+                                        <input id="quick-evac-kapasitas" type="number" min="10" class="tactical-input font-mono-code" required />
+                                    </div>
+                                </div>
+                                <button type="submit" class="w-full tactical-btn-primary py-2.5 text-xs">
+                                    Simpan &amp; Perbarui Grafik
+                                </button>
+                            </form>
+                        </div>
+                        <div class="mt-4 pt-3 border-t text-[11px]" style="border-color: var(--border-hairline); color: var(--text-muted);">
+                            Tip: Jika pengungsi mencapai kapasitas maksimal, algoritma evakuasi warga otomatis merekomendasikan posko terdekat berikutnya yang masih tersedia.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Baris 3: Tabel Analisis Spasial PostGIS Wajib (Query 1 ST_Intersects & Query 5 ST_Area) -->
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                    <div class="bento-card p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h3 class="font-display text-sm font-bold">Query 1: Sensor di Dalam Zona Rawan</h3>
+                                <p class="font-mono-code text-[10.5px]" style="color: var(--text-muted);">ST_Intersects(sensor.lokasi, zona_rawan.area)</p>
+                            </div>
+                            <span id="stat-tbl-q1-badge" class="font-mono-code text-xs font-bold px-2.5 py-1 rounded-lg" style="background: var(--bpbd-orange-soft); color: var(--bpbd-orange);">—</span>
+                        </div>
+                        <div class="max-h-[240px] overflow-y-auto tactical-scroll">
+                            <table class="w-full text-left text-xs">
+                                <thead class="text-[10px] uppercase sticky top-0" style="background: var(--bg-card); color: var(--text-muted);">
+                                    <tr>
+                                        <th class="py-2 pr-2">Sensor</th>
+                                        <th class="py-2 px-2">TMA</th>
+                                        <th class="py-2 px-2">Status</th>
+                                        <th class="py-2 pl-2">Tingkat Zona</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stat-tbody-q1" class="divide-y" style="border-color: var(--border-hairline);"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bento-card p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h3 class="font-display text-sm font-bold">Query 5: Luas Zona Rawan Banjir (Hektare)</h3>
+                                <p class="font-mono-code text-[10.5px]" style="color: var(--text-muted);">ROUND((ST_Area(area) / 10000.0)::numeric, 2)</p>
+                            </div>
+                            <span id="stat-tbl-q5-badge" class="font-mono-code text-xs font-bold px-2.5 py-1 rounded-lg" style="background: var(--bpbd-orange-soft); color: var(--bpbd-orange);">— Ha</span>
+                        </div>
+                        <div class="max-h-[240px] overflow-y-auto tactical-scroll">
+                            <table class="w-full text-left text-xs">
+                                <thead class="text-[10px] uppercase sticky top-0" style="background: var(--bg-card); color: var(--text-muted);">
+                                    <tr>
+                                        <th class="py-2 pr-2">Nama Zona</th>
+                                        <th class="py-2 px-2">Tingkat</th>
+                                        <th class="py-2 pl-2 text-right">Luas (Ha)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stat-tbody-q5" class="divide-y" style="border-color: var(--border-hairline);"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==============================================================
+                 MODUL 4 ADMIN: BROADCAST EARLY WARNING SYSTEM (EWS)
+                 ============================================================== -->
+            <section id="admin-mod-broadcast" class="admin-module hidden pointer-events-auto absolute top-[62px] left-[84px] right-3 bottom-3 bento-shell p-5 overflow-y-auto tactical-scroll z-[975]">
+                <div class="mb-5">
+                    <p class="text-[10px] font-extrabold uppercase tracking-[0.15em]" style="color: var(--bpbd-orange);">
+                        Modul 4 • Broadcast Early Warning System (EWS)
+                    </p>
+                    <h2 class="font-display text-2xl font-bold mt-0.5">
+                        Siaran Peringatan Dini ke Peta Publik Warga
+                    </h2>
+                    <p class="text-xs mt-1" style="color: var(--text-secondary);">
+                        Peringatan yang diaktifkan langsung tersimpan ke tabel <code class="font-mono-code">peringatan_dini</code> PostgreSQL dan muncul otomatis pada layar POV Warga tanpa refresh manual.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Form Buat Broadcast Baru -->
+                    <div class="lg:col-span-5 bento-card p-5 space-y-4">
+                        <h3 class="font-display text-base font-bold flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                            Buat Siaran Peringatan Dini Baru
+                        </h3>
+                        <form id="form-broadcast" class="space-y-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Judul Peringatan</label>
+                                <input id="bc-judul" type="text" required placeholder="Misal: SIAGA DARURAT Luapan Kali Pepe &amp; Bengawan Solo" class="tactical-input" />
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Tingkat Bahaya</label>
+                                    <select id="bc-tingkat" class="tactical-input">
+                                        <option value="WASPADA">WASPADA</option>
+                                        <option value="SIAGA">SIAGA</option>
+                                        <option value="AWAS" selected>AWAS</option>
+                                        <option value="KRITIS">KRITIS</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Status Siaran</label>
+                                    <select id="bc-active" class="tactical-input">
+                                        <option value="true" selected>Aktifkan Langsung</option>
+                                        <option value="false">Simpan sebagai Draft</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Kecamatan / Wilayah Terdampak</label>
+                                <input id="bc-wilayah" type="text" required placeholder="Misal: Kec. Pasar Kliwon, Jebres, Semanggi, Sewu" class="tactical-input" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1" style="color: var(--text-secondary);">Instruksi Evakuasi &amp; Pesan Warga</label>
+                                <textarea id="bc-pesan" rows="4" required placeholder="Tuliskan instruksi keselamatan dan arah evakuasi yang jelas bagi warga..." class="tactical-input"></textarea>
+                            </div>
+                            <button type="submit" class="w-full tactical-btn-danger py-3 text-xs uppercase tracking-wider flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6" />
+                                </svg>
+                                Siarkan Peringatan Sekarang
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Daftar Siaran Aktif & Riwayat -->
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-display text-base font-bold">Daftar Peringatan Dini (Aktif &amp; Riwayat)</h3>
+                            <span id="bc-list-count" class="font-mono-code text-xs font-bold" style="color: var(--bpbd-orange);">0 Siaran</span>
+                        </div>
+                        <div id="bc-list-container" class="space-y-3"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL LOGIN PETUGAS BPBD KOTA SURAKARTA
+         ====================================================================== -->
+    <div id="login-modal" class="hidden fixed inset-0 z-[2200] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bento-shell max-w-md w-full p-6 relative">
+            <button id="btn-close-login" type="button" class="absolute top-4 right-4 p-1.5 rounded-xl hover:bg-white/10" style="color: var(--text-secondary);">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <div class="flex items-center gap-3.5 mb-5">
+                <img src="/static/images/LogoBPBDSolo.png" alt="BPBD Solo" class="w-14 h-14 rounded-full bg-white p-0.5 shadow-md" />
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-[0.15em]" style="color: var(--bpbd-orange);">
+                        Akses Command Center
+                    </span>
+                    <h2 class="font-display text-xl font-bold leading-tight mt-0.5">
+                        Login Petugas BPBD
+                    </h2>
+                    <p class="text-[11px]" style="color: var(--text-secondary);">Pusdalops PB Kota Surakarta</p>
+                </div>
+            </div>
+
+            <form id="form-login-bpbd" class="space-y-3.5">
+                <div>
+                    <label for="login-username" class="block text-xs font-semibold mb-1.5" style="color: var(--text-secondary);">Username Petugas</label>
+                    <input id="login-username" type="text" required autocomplete="username" value="admin" class="tactical-input" />
+                </div>
+                <div>
+                    <label for="login-password" class="block text-xs font-semibold mb-1.5" style="color: var(--text-secondary);">Kata Sandi</label>
+                    <input id="login-password" type="password" required autocomplete="current-password" value="bpbdsolo2026" class="tactical-input" />
+                </div>
+
+                <div id="login-error-box" class="hidden text-xs font-semibold text-red-400 bg-red-600/15 border border-red-500/40 rounded-xl px-3 py-2"></div>
+
+                <button type="submit" id="btn-submit-login" class="w-full tactical-btn-primary py-3 text-xs uppercase tracking-wider">
+                    Masuk ke Command Center BPBD
+                </button>
+            </form>
+
+            <div class="mt-4 pt-3.5 border-t flex items-center justify-between text-[11px]" style="border-color: var(--border-hairline); color: var(--text-muted);">
+                <span>Akun demo kuliah:</span>
+                <span class="font-mono-code font-semibold" style="color: var(--text-secondary);">admin / bpbdsolo2026</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL INSPEKTOR 5 QUERY SPASIAL POSTGIS WAJIB (UNTUK DEMO KULIAH)
+         ====================================================================== -->
+    <div id="sql-modal" class="hidden fixed inset-0 z-[2300] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bento-shell max-w-3xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-hairline);">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-[0.14em]" style="color: var(--bpbd-orange);">Kelompok 6 • Basis Data Spasial</span>
+                    <h3 class="font-display text-lg font-bold">5 Query Spasial PostGIS Wajib (GEOGRAPHY SRID 4326)</h3>
+                </div>
+                <button id="btn-close-sql" type="button" class="p-1.5 rounded-xl hover:bg-white/10" style="color: var(--text-secondary);">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto tactical-scroll space-y-4 text-xs">
+                <div>
+                    <p class="font-bold mb-1">1. Sensor di Dalam Zona Rawan — <code class="font-mono-code" style="color: var(--bpbd-orange);">GET /api/analisis/sensor-dalam-zona</code></p>
+                    <pre class="font-mono-code text-[11px] p-3 rounded-xl overflow-x-auto" style="background: var(--bg-inset); color: #34D399;">SELECT s.id_sensor, s.nama_sensor, s.status, s.ketinggian_air_cm, z.nama_zona, z.tingkat
+FROM sensor s
+JOIN zona_rawan z ON ST_Intersects(s.lokasi, z.area)
+ORDER BY z.tingkat, s.ketinggian_air_cm DESC;</pre>
+                </div>
+                <div>
+                    <p class="font-bold mb-1">2. Posko dalam Radius Pilihan — <code class="font-mono-code" style="color: var(--bpbd-orange);">GET /api/analisis/posko-radius</code></p>
+                    <pre class="font-mono-code text-[11px] p-3 rounded-xl overflow-x-auto" style="background: var(--bg-inset); color: #34D399;">SELECT p.id_posko, p.nama_posko, p.kapasitas, p.terisi,
+       ROUND(ST_Distance(p.lokasi, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)::numeric, 2) AS jarak_meter
+FROM posko p
+WHERE ST_DWithin(p.lokasi, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radius)
+ORDER BY jarak_meter ASC;</pre>
+                </div>
+                <div>
+                    <p class="font-bold mb-1">3. Posko Terdekat dari Sensor AWAS / Lokasi Warga — <code class="font-mono-code" style="color: var(--bpbd-orange);">GET /api/analisis/posko-terdekat-awas &amp; /evakuasi-warga</code></p>
+                    <pre class="font-mono-code text-[11px] p-3 rounded-xl overflow-x-auto" style="background: var(--bg-inset); color: #34D399;">SELECT s.nama_sensor, nearest.nama_posko,
+       ROUND(ST_Distance(s.lokasi, nearest.lokasi)::numeric, 2) AS jarak_meter,
+       ST_AsGeoJSON(ST_MakeLine(s.lokasi::geometry, nearest.lokasi::geometry)) AS garis_geojson
+FROM sensor s
+CROSS JOIN LATERAL (
+    SELECT id_posko, nama_posko, kapasitas, terisi, lokasi
+    FROM posko ORDER BY lokasi &lt;-&gt; s.lokasi LIMIT 1
+) AS nearest
+WHERE s.status = 'AWAS';</pre>
+                </div>
+                <div>
+                    <p class="font-bold mb-1">4. Sempadan Sungai 200 Meter — <code class="font-mono-code" style="color: var(--bpbd-orange);">GET /api/analisis/sempadan-sungai</code></p>
+                    <pre class="font-mono-code text-[11px] p-3 rounded-xl overflow-x-auto" style="background: var(--bg-inset); color: #34D399;">SELECT id_sungai, nama_sungai,
+       ROUND((ST_Area(ST_Buffer(alur, 200)) / 10000.0)::numeric, 2) AS luas_sempadan_ha,
+       ST_AsGeoJSON(ST_Buffer(alur, 200)::geometry) AS geometry
+FROM sungai;</pre>
+                </div>
+                <div>
+                    <p class="font-bold mb-1">5. Luas Tiap Zona Rawan dalam Hektare — <code class="font-mono-code" style="color: var(--bpbd-orange);">GET /api/analisis/luas-zona-rawan</code></p>
+                    <pre class="font-mono-code text-[11px] p-3 rounded-xl overflow-x-auto" style="background: var(--bg-inset); color: #34D399;">SELECT id_zona, nama_zona, tingkat, warna_hex,
+       ROUND((ST_Area(area) / 10000.0)::numeric, 2) AS luas_ha
+FROM zona_rawan
+ORDER BY luas_ha DESC;</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modular Application Scripts -->
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/map.js"></script>
+    <script src="/static/js/warga.js"></script>
+    <script src="/static/js/admin.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

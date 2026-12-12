@@ -1,0 +1,114 @@
+from geoalchemy2 import Geography
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    func,
+)
+
+from backend.database import Base
+
+
+class Sensor(Base):
+    __tablename__ = "sensor"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('NORMAL', 'WASPADA', 'SIAGA', 'AWAS')",
+            name="sensor_status_check",
+        ),
+        CheckConstraint("ketinggian_air_cm >= 0", name="sensor_tma_check"),
+    )
+
+    id_sensor = Column(Integer, primary_key=True, index=True)
+    nama_sensor = Column(String(120), nullable=False)
+    status = Column(String(20), nullable=False, default="NORMAL")
+    ketinggian_air_cm = Column(Integer, nullable=False, default=100)
+    waktu_update = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    lokasi = Column(
+        Geography(geometry_type="POINT", srid=4326, spatial_index=True),
+        nullable=False,
+    )
+
+
+class RiwayatSensor(Base):
+    __tablename__ = "riwayat_sensor"
+
+    id_riwayat = Column(Integer, primary_key=True, index=True)
+    id_sensor = Column(
+        Integer, ForeignKey("sensor.id_sensor", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ketinggian_air_cm = Column(Integer, nullable=False)
+    status = Column(String(20), nullable=False)
+    recorded_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Posko(Base):
+    __tablename__ = "posko"
+    __table_args__ = (
+        CheckConstraint("kapasitas > 0", name="posko_kapasitas_check"),
+        CheckConstraint("terisi >= 0", name="posko_terisi_check"),
+    )
+
+    id_posko = Column(Integer, primary_key=True, index=True)
+    nama_posko = Column(String(120), nullable=False)
+    kapasitas = Column(Integer, nullable=False)
+    terisi = Column(Integer, nullable=False, default=0)
+    lokasi = Column(
+        Geography(geometry_type="POINT", srid=4326, spatial_index=True),
+        nullable=False,
+    )
+
+
+class Sungai(Base):
+    __tablename__ = "sungai"
+
+    id_sungai = Column(Integer, primary_key=True, index=True)
+    nama_sungai = Column(String(120), nullable=False)
+    alur = Column(
+        Geography(geometry_type="LINESTRING", srid=4326, spatial_index=True),
+        nullable=False,
+    )
+
+
+class ZonaRawan(Base):
+    __tablename__ = "zona_rawan"
+    __table_args__ = (
+        CheckConstraint(
+            "tingkat IN ('RENDAH', 'SEDANG', 'TINGGI', 'KRITIS')",
+            name="zona_rawan_tingkat_check",
+        ),
+    )
+
+    id_zona = Column(Integer, primary_key=True, index=True)
+    nama_zona = Column(String(150), nullable=False)
+    tingkat = Column(String(20), nullable=False)
+    warna_hex = Column(String(16), nullable=False, default="#E87A24")
+    opasitas = Column(Numeric(3, 2), nullable=False, default=0.35)
+    area = Column(
+        Geography(geometry_type="POLYGON", srid=4326, spatial_index=True),
+        nullable=False,
+    )
+
+
+class PeringatanDini(Base):
+    __tablename__ = "peringatan_dini"
+    __table_args__ = (
+        CheckConstraint(
+            "tingkat_bahaya IN ('WASPADA', 'SIAGA', 'AWAS', 'KRITIS')",
+            name="peringatan_tingkat_check",
+        ),
+    )
+
+    id_peringatan = Column(Integer, primary_key=True, index=True)
+    judul = Column(String(180), nullable=False)
+    pesan = Column(Text, nullable=False)
+    tingkat_bahaya = Column(String(20), nullable=False, default="SIAGA")
+    wilayah_terdampak = Column(String(220), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

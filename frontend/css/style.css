@@ -1,0 +1,670 @@
+/* ============================================================================
+   BPBD KOTA SURAKARTA — Command Center & Citizen Flood Evacuation WebGIS
+   Bespoke Bento Grid & Floating Spatial Canvas Design System (Anti-Slop)
+   Palette extracted directly from LogoBPBDSolo.png:
+     - BPBD Orange:    #E87A24
+     - Emergency Red:  #D92B2B
+     - Tactical Navy:  #1E2433 / #12151C
+     - Clean Light:    #F4F5F7 / #FFFFFF
+   ============================================================================ */
+
+:root,
+[data-theme="dark"] {
+    --bpbd-orange: #E87A24;
+    --bpbd-orange-hover: #D46716;
+    --bpbd-orange-soft: rgba(232, 122, 36, 0.16);
+    --bpbd-red: #D92B2B;
+    --bpbd-red-deep: #7F1D1D;
+    --bpbd-red-soft: rgba(217, 43, 43, 0.18);
+    --bpbd-navy: #1E2433;
+    --bpbd-gold: #FACC15;
+    --bpbd-emerald: #10B981;
+    --bpbd-cyan: #06B6D4;
+
+    /* Dark Tactical Surfaces */
+    --bg-outer: #0B0E14;
+    --bg-shell: #12151C;
+    --bg-card: #191F2C;
+    --bg-card-elevated: #1E2433;
+    --bg-inset: #10141C;
+    --bg-contrast: #FFFFFF;
+    --text-contrast: #12151C;
+    --text-contrast-muted: #556075;
+
+    --text-primary: #F4F6FA;
+    --text-secondary: #98A2B8;
+    --text-muted: #68738A;
+
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --shadow-bento: 0 20px 44px -16px rgba(0, 0, 0, 0.65), 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+    --shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.58);
+    --notch-ring: #12151C;
+    --input-bg: #11151E;
+}
+
+[data-theme="light"] {
+    --bpbd-orange: #E87A24;
+    --bpbd-orange-hover: #CF6515;
+    --bpbd-orange-soft: rgba(232, 122, 36, 0.14);
+    --bpbd-red: #D92B2B;
+    --bpbd-red-deep: #7F1D1D;
+    --bpbd-red-soft: rgba(217, 43, 43, 0.12);
+    --bpbd-navy: #1E2433;
+    --bpbd-gold: #CA8A04;
+    --bpbd-emerald: #059669;
+    --bpbd-cyan: #0891B2;
+
+    /* High-Contrast Daylight Surfaces */
+    --bg-outer: #E4E7EE;
+    --bg-shell: #F4F5F7;
+    --bg-card: #FFFFFF;
+    --bg-card-elevated: #F8F9FB;
+    --bg-inset: #ECEEF3;
+    --bg-contrast: #1E2433;
+    --text-contrast: #FFFFFF;
+    --text-contrast-muted: #A6B0C4;
+
+    --text-primary: #1E2433;
+    --text-secondary: #4E5970;
+    --text-muted: #7C879E;
+
+    --border-hairline: rgba(30, 36, 51, 0.10);
+    --border-strong: rgba(30, 36, 51, 0.18);
+    --shadow-bento: 0 18px 38px -14px rgba(18, 21, 28, 0.18), 0 4px 12px -2px rgba(18, 21, 28, 0.08);
+    --shadow-float: 0 12px 28px -8px rgba(18, 21, 28, 0.16);
+    --notch-ring: #F4F5F7;
+    --input-bg: #F4F5F7;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-outer);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.025em;
+}
+
+.font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ============================================================================
+   CUSTOM SLIM SCROLLBARS
+   ============================================================================ */
+.tactical-scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+.tactical-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.tactical-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+}
+
+/* ============================================================================
+   ARCHITECTURAL BENTO CARDS & SCULPTED NOTCHES (Udp. Reference Inspired)
+   ============================================================================ */
+.bento-shell {
+    background: var(--bg-shell);
+    border: 1px solid var(--border-hairline);
+    border-radius: 24px;
+    box-shadow: var(--shadow-bento);
+}
+
+.bento-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 22px;
+    box-shadow: var(--shadow-float);
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+}
+
+.bento-card-contrast {
+    background: var(--bg-contrast);
+    color: var(--text-contrast);
+    border: 1px solid var(--border-hairline);
+    border-radius: 22px;
+    box-shadow: var(--shadow-bento);
+    position: relative;
+}
+
+.bento-card-orange {
+    background: var(--bpbd-orange);
+    color: #12151C;
+    border-radius: 22px;
+    box-shadow: 0 14px 30px -10px rgba(232, 122, 36, 0.55);
+}
+
+.bento-card-red {
+    background: var(--bpbd-red);
+    color: #FFFFFF;
+    border-radius: 20px;
+    box-shadow: 0 14px 32px -10px rgba(217, 43, 43, 0.58);
+}
+
+.bento-dock {
+    background: var(--bg-shell);
+    border: 1px solid var(--border-hairline);
+    border-radius: 18px;
+    box-shadow: var(--shadow-float);
+}
+
+/* Circular Top-Center Cutout Notch Badge (exact tribute to Narukami Island card) */
+.card-notch-badge {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 46px;
+    border-radius: 9999px;
+    background: var(--bpbd-orange);
+    color: #12151C;
+    border: 5px solid var(--notch-ring);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+    z-index: 5;
+}
+
+.card-notch-badge.is-critical {
+    background: var(--bpbd-red);
+    color: #FFFFFF;
+}
+
+/* Slim Left Icon Rail (BPBD Command Center) */
+.icon-rail {
+    background: var(--bg-shell);
+    border: 1px solid var(--border-hairline);
+    border-radius: 22px;
+    box-shadow: var(--shadow-bento);
+}
+
+.rail-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.18s ease;
+}
+
+.rail-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-card-elevated);
+}
+
+.rail-btn.active {
+    background: var(--bpbd-orange);
+    color: #12151C;
+    box-shadow: 0 8px 20px -6px rgba(232, 122, 36, 0.65);
+}
+
+/* Tactile Form Inputs */
+.tactical-input {
+    width: 100%;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tactical-input:focus {
+    border-color: var(--bpbd-orange);
+    box-shadow: 0 0 0 3px var(--bpbd-orange-soft);
+}
+
+.tactical-btn-primary {
+    background: var(--bpbd-orange);
+    color: #12151C;
+    font-weight: 800;
+    border-radius: 14px;
+    transition: background-color 0.15s ease, transform 0.12s ease;
+    cursor: pointer;
+}
+.tactical-btn-primary:hover {
+    background: var(--bpbd-orange-hover);
+    color: #FFFFFF;
+}
+.tactical-btn-primary:active {
+    transform: scale(0.98);
+}
+
+.tactical-btn-danger {
+    background: var(--bpbd-red);
+    color: #FFFFFF;
+    font-weight: 800;
+    border-radius: 14px;
+    transition: filter 0.15s ease, transform 0.12s ease;
+    cursor: pointer;
+}
+.tactical-btn-danger:hover {
+    filter: brightness(1.08);
+}
+.tactical-btn-danger:active {
+    transform: scale(0.98);
+}
+
+.tactical-btn-ghost {
+    background: var(--bg-card-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-hairline);
+    font-weight: 600;
+    border-radius: 12px;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+.tactical-btn-ghost:hover {
+    border-color: var(--bpbd-orange);
+    color: var(--bpbd-orange);
+}
+
+/* Mode kursor crosshair saat klik peta (warga / tambah titik admin) */
+.map-pick-cursor,
+.map-pick-cursor .leaflet-interactive {
+    cursor: crosshair !important;
+}
+
+/* ============================================================================
+   CUSTOM MAP MARKERS — SENSOR, POSKO, CITIZEN BEACON
+   ============================================================================ */
+.sensor-pin-wrap {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sensor-pin-core {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    z-index: 3;
+    transition: transform 0.15s ease;
+}
+
+.sensor-pin-wrap:hover .sensor-pin-core {
+    transform: scale(1.24);
+}
+
+.sensor-pin-core.st-NORMAL  { background: #16A34A; }
+.sensor-pin-core.st-WASPADA { background: #FACC15; border-color: #12151C; }
+.sensor-pin-core.st-SIAGA   { background: #E87A24; }
+.sensor-pin-core.st-AWAS    {
+    width: 17px;
+    height: 17px;
+    background: #D92B2B;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(217, 43, 43, 0.5), 0 2px 10px rgba(217, 43, 43, 0.8);
+}
+
+.sensor-pulse-1 {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    background: rgba(217, 43, 43, 0.45);
+    z-index: 1;
+    animation: bpbd-pulse 1.3s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.sensor-pulse-2 {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border-radius: 9999px;
+    border: 2px solid rgba(217, 43, 43, 0.85);
+    z-index: 0;
+    animation: bpbd-pulse-ring 1.3s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes bpbd-pulse {
+    0%   { transform: scale(0.45); opacity: 0.9; }
+    75%  { transform: scale(1.35); opacity: 0.15; }
+    100% { transform: scale(1.55); opacity: 0; }
+}
+
+@keyframes bpbd-pulse-ring {
+    0%   { transform: scale(0.45); opacity: 0.95; }
+    100% { transform: scale(1.42); opacity: 0; }
+}
+
+/* Posko Marker */
+.posko-pin-wrap {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.posko-pin-box {
+    width: 26px;
+    height: 26px;
+    border-radius: 9px;
+    background: #1E2433;
+    border: 2px solid #FFFFFF;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+    z-index: 3;
+    transition: transform 0.15s ease;
+}
+
+.posko-pin-wrap:hover .posko-pin-box {
+    transform: scale(1.16);
+}
+
+.posko-pin-box.is-evac-target {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: #10B981;
+    border: 2.5px solid #FFFFFF;
+    color: #06281E;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 6px 18px rgba(16, 185, 129, 0.55);
+}
+
+.posko-pin-box.is-in-radius {
+    width: 30px;
+    height: 30px;
+    background: #E87A24;
+    color: #12151C;
+    border: 2.5px solid #FFFFFF;
+}
+
+.posko-target-ring {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    border: 2.5px solid #10B981;
+    background: rgba(16, 185, 129, 0.22);
+    animation: bpbd-pulse-ring 1.5s ease-out infinite;
+    z-index: 1;
+}
+
+/* Citizen GPS / Location Pin */
+.citizen-pin-wrap {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.citizen-pin-core {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    background: #E87A24;
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 4px 14px rgba(232, 122, 36, 0.7);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.citizen-pin-core::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #12151C;
+}
+
+.citizen-pin-halo {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    background: rgba(232, 122, 36, 0.35);
+    animation: bpbd-pulse 1.5s ease-out infinite;
+    z-index: 1;
+}
+
+/* Evacuation Line Animations & Midpoint Distance Pills */
+.evac-line-dash {
+    animation: dash-move 1.05s linear infinite;
+}
+
+@keyframes dash-move {
+    to {
+        stroke-dashoffset: -28;
+    }
+}
+
+.route-pill-awas {
+    background: #D92B2B;
+    color: #FFFFFF;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    border: 1.5px solid #FFFFFF;
+    box-shadow: 0 4px 12px rgba(217, 43, 43, 0.55);
+    white-space: nowrap;
+}
+
+.route-pill-warga {
+    background: #E87A24;
+    color: #12151C;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 4px 14px rgba(232, 122, 36, 0.65);
+    white-space: nowrap;
+}
+
+/* ============================================================================
+   LEAFLET THEME-AWARE POPUPS, TOOLTIPS & LEAFLET.DRAW OVERRIDES
+   ============================================================================ */
+.leaflet-container {
+    background: var(--bg-outer) !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+}
+
+/* Basemap OpenStreetMap Dark Mode tanpa API Key (hanya tile pane agar warna overlay/marker tetap akurat) */
+.leaflet-tile-pane {
+    transition: filter 0.25s ease;
+}
+
+[data-theme="dark"] .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+}
+
+[data-theme="light"] .leaflet-tile-pane {
+    filter: none;
+}
+
+.leaflet-popup-content-wrapper {
+    background: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 18px !important;
+    box-shadow: var(--shadow-bento) !important;
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+.leaflet-popup-tip {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-strong);
+}
+
+.leaflet-popup-content {
+    margin: 0 !important;
+    min-width: 240px;
+}
+
+.leaflet-popup-close-button {
+    color: var(--text-secondary) !important;
+    font-size: 18px !important;
+    padding: 6px 8px 0 0 !important;
+}
+.leaflet-popup-close-button:hover {
+    color: var(--bpbd-orange) !important;
+}
+
+.leaflet-control-zoom {
+    border: 1px solid var(--border-hairline) !important;
+    border-radius: 14px !important;
+    overflow: hidden;
+    box-shadow: var(--shadow-float) !important;
+}
+
+.leaflet-control-zoom a {
+    background: var(--bg-shell) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-hairline) !important;
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    font-weight: 700 !important;
+}
+.leaflet-control-zoom a:hover {
+    background: var(--bpbd-orange) !important;
+    color: #12151C !important;
+}
+
+.leaflet-control-attribution {
+    background: var(--bg-shell) !important;
+    color: var(--text-muted) !important;
+    font-size: 10px !important;
+    border-top-left-radius: 10px;
+    padding: 2px 8px !important;
+    opacity: 0.85;
+}
+.leaflet-control-attribution a {
+    color: var(--bpbd-orange) !important;
+}
+
+.posko-tooltip-evac {
+    background: #10B981 !important;
+    color: #06281E !important;
+    border: 2px solid #FFFFFF !important;
+    border-radius: 10px !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    padding: 3px 9px !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35) !important;
+}
+.posko-tooltip-evac::before {
+    border-top-color: #10B981 !important;
+}
+
+/* Status Pills */
+.pill-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.pill-NORMAL  { background: rgba(22, 163, 74, 0.16); color: #22C55E; border: 1px solid rgba(22, 163, 74, 0.38); }
+.pill-WASPADA { background: rgba(250, 204, 21, 0.18); color: #EAB308; border: 1px solid rgba(250, 204, 21, 0.42); }
+.pill-SIAGA   { background: rgba(232, 122, 36, 0.18); color: #E87A24; border: 1px solid rgba(232, 122, 36, 0.45); }
+.pill-AWAS,
+.pill-KRITIS  { background: rgba(217, 43, 43, 0.22); color: #F87171; border: 1px solid rgba(217, 43, 43, 0.55); }
+
+[data-theme="light"] .pill-NORMAL  { color: #15803D; }
+[data-theme="light"] .pill-WASPADA { color: #A16207; }
+[data-theme="light"] .pill-SIAGA   { color: #C2590A; }
+[data-theme="light"] .pill-AWAS,
+[data-theme="light"] .pill-KRITIS  { color: #B91C1C; }
+
+/* Custom Range Slider (BPBD Orange) */
+input[type="range"].bpbd-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    outline: none;
+}
+input[type="range"].bpbd-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--bpbd-orange);
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 2px 8px rgba(232, 122, 36, 0.6);
+    cursor: pointer;
+}
+
+/* Leaflet.draw toolbar placement & polish */
+.leaflet-draw-toolbar a {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-strong) !important;
+}
+.leaflet-draw-toolbar a:hover {
+    background-color: var(--bpbd-orange) !important;
+}
+
+/* Hide Leaflet.draw toolbar when NOT in admin spatial draw mode */
+body:not(.admin-draw-active) .leaflet-draw {
+    display: none !important;
+}
+
+/* Prevent Leaflet controls from overlapping Bento floating docks & stat grid */
+body.pov-admin .leaflet-top.leaflet-right {
+    top: 64px;
+    right: 8px;
+}
+
+body.pov-admin .leaflet-bottom.leaflet-right {
+    bottom: 268px;
+    right: 8px;
+}
+
+body.pov-admin .leaflet-control-attribution {
+    display: none;
+}
