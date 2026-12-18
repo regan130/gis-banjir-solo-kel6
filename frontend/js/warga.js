@@ -202,6 +202,12 @@ window.BPBD = window.BPBD || {};
                 `Rute evakuasi ditemukan: ${nearest.nama_posko} (${BPBD.formatDistance(nearest.jarak_meter)})`,
                 "success"
             );
+            if (nearest.menyeberang_sungai) {
+                BPBD.showToast(
+                    "Tidak ada posko di sisi sungai yang sama dalam jangkauan. Posko ini berada di seberang Bengawan Solo: gunakan jembatan terdekat yang aman.",
+                    "warning"
+                );
+            }
         } catch (err) {
             const resBox = document.getElementById("warga-nearest-result");
             if (resBox) resBox.classList.add("hidden");
