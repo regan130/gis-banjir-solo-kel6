@@ -1895,3 +1895,7 @@ def serve_index():
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Frontend belum tersedia.")
     return FileResponse(str(index_path))
+
+@app.get("/petugas", include_in_schema=False)
+def serve_petugas():
+    return FileResponse(str(FRONTEND_DIR / "petugas.html"))

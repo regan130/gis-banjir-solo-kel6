@@ -1,0 +1,110 @@
+/* =========================================================================
+   Gaya peta Leaflet bersama: basemap, penanda, label, popup.
+   ========================================================================= */
+
+.leaflet-container { background: var(--bg); font-family: var(--font); }
+.leaflet-container a { color: var(--orange-ink); }
+
+/* Basemap CARTO (data OpenStreetMap) diwarnai agar senada dengan desain */
+[data-theme="light"] .tiles-theme, :root:not([data-theme="dark"]) .tiles-theme { filter: sepia(0.32) saturate(0.85) brightness(0.98) contrast(0.96); }
+[data-theme="dark"] .tiles-theme { filter: saturate(0.7) brightness(1.08) hue-rotate(-8deg); }
+[data-theme="dark"] .tiles-osm { filter: invert(0.92) hue-rotate(180deg) saturate(0.5) brightness(0.85) contrast(0.9); }
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 80%, transparent) !important;
+  color: var(--muted) !important; font-size: 9.5px !important; border-radius: 8px 0 0 0; padding: 1px 6px !important;
+}
+.leaflet-control-attribution a { color: var(--muted) !important; }
+.leaflet-control-scale-line { background: color-mix(in srgb, var(--surface) 85%, transparent); border-color: var(--ink); color: var(--ink); font-size: 9.5px; }
+
+/* ---------- Penanda sensor (belah ketupat) ---------- */
+.mk { background: none; border: 0; }
+.mk-sensor { position: relative; width: 18px; height: 18px; }
+.mk-sensor__shape {
+  position: absolute; inset: 3px; transform: rotate(45deg); border-radius: 2px;
+  background: var(--c, var(--green)); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+[data-theme="dark"] .mk-sensor__shape { border-color: #0F1218; }
+.mk-sensor--awas .mk-sensor__shape { inset: 2px; }
+.mk-sensor--awas::before, .mk-sensor--awas::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border-radius: 50%; border: 1.5px solid rgba(217, 43, 43, .55); background: rgba(217, 43, 43, .10);
+  animation: ping 2s ease-out infinite;
+}
+.mk-sensor--awas::after { animation-delay: 1s; }
+@keyframes ping { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.mk-sensor.is-selected .mk-sensor__shape { box-shadow: 0 0 0 4px rgba(232,122,36,.35); }
+
+/* ---------- Penanda posko ---------- */
+.mk-posko { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: #fff; border: 1.5px solid #15171C; color: var(--orange); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+[data-theme="dark"] .mk-posko { background: #0F1218; border-color: #E8EAF0; }
+.mk-posko svg { width: 12px; height: 12px; }
+.mk-posko--active { background: var(--orange); color: #15171C; border-color: #15171C; transform: scale(1.15); }
+.mk-posko--penuh { color: var(--red); }
+
+/* Penanda lokasi warga */
+.mk-user { position: relative; width: 28px; height: 28px; border-radius: 50%; background: rgba(61,127,176,.25); display: grid; place-items: center; }
+.mk-user::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); border: 2.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.mk-pin { width: 26px; height: 34px; color: var(--ink); filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+.mk-pin svg { width: 26px; height: 34px; }
+.mk-pin .pin-body { fill: var(--ink); }
+.mk-pin .pin-dot { fill: var(--surface); }
+
+/* Titik sementara saat menggambar */
+.mk-vertex { width: 12px; height: 12px; border-radius: 3px; background: #fff; border: 2px solid var(--orange); }
+
+/* ---------- Label hitam di peta ---------- */
+.map-label {
+  background: var(--pill-dark) !important; color: var(--pill-dark-ink) !important; border: 0 !important; border-radius: 6px !important;
+  box-shadow: var(--shadow-sm) !important; font-family: var(--font); font-size: 10px; font-weight: 600; padding: 4px 8px !important; white-space: nowrap;
+}
+.map-label::before { display: none; }
+.map-label--caps { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+.map-label--red { background: var(--red) !important; color: #fff !important; font-weight: 700; font-size: 9.5px; }
+.map-label--orange { background: var(--orange) !important; color: #15171C !important; font-weight: 700; font-size: 9.5px; }
+.map-label--light { background: var(--surface) !important; color: var(--ink) !important; }
+
+/* ---------- Popup ---------- */
+.leaflet-popup.siaga-popup .leaflet-popup-content-wrapper { background: var(--surface); color: var(--ink); border-radius: 20px; box-shadow: var(--shadow); padding: 0; }
+.leaflet-popup.siaga-popup .leaflet-popup-content { margin: 16px; min-width: 200px; font-size: 13px; line-height: 1.4; }
+.leaflet-popup.siaga-popup .leaflet-popup-tip { background: var(--surface); }
+.leaflet-popup.siaga-popup a.leaflet-popup-close-button { color: var(--muted); top: 8px; right: 10px; font-size: 18px; }
+
+.sensor-pop__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sensor-pop__time { font-size: 10px; color: var(--muted); }
+.sensor-pop__name { font-size: 15px; font-weight: 700; line-height: 1.2; margin: 0 0 6px; }
+.sensor-pop__value { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+.sensor-pop__value strong { font-size: 30px; line-height: 1; font-weight: 700; }
+.sensor-pop__value span { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+.sensor-pop__meta { font-size: 11px; color: var(--muted); margin-top: 8px; }
+.gauge-bar { display: grid; grid-template-columns: 30fr 10fr 10fr 12fr; gap: 3px; }
+.gauge-bar span { height: 6px; border-radius: 999px; background: var(--line-soft); }
+.gauge-bar span.on.g-normal { background: var(--green); }
+.gauge-bar span.on.g-waspada { background: var(--yellow); }
+.gauge-bar span.on.g-siaga { background: var(--orange); }
+.gauge-bar span.on.g-awas { background: var(--red); }
+.gauge-labels { display: grid; grid-template-columns: 30fr 10fr 10fr 12fr; gap: 3px; font-size: 8.5px; font-weight: 700; letter-spacing: .05em; color: var(--muted); text-transform: uppercase; margin-top: 5px; }
+
+.posko-pop__name { font-size: 14px; font-weight: 700; margin: 0 0 8px; padding-right: 14px; }
+.posko-pop__row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin: 6px 0 4px; }
+.posko-pop__row b { color: var(--ink); }
+
+/* ---------- Pola arsir zona (dipasang lewat SVG defs di core.js) ---------- */
+.zona-path { transition: fill-opacity .15s; }
+.zona-path:hover { cursor: pointer; }
+
+/* Legenda */
+.legend, .legend-card, .layers-pop__legend { font-size: 10px; }
+.legend__title { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.legend__row { display: flex; align-items: center; gap: 16px; font-weight: 600; margin-bottom: 12px; }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.legend__diamond { width: 9px; height: 9px; transform: rotate(45deg); background: var(--orange); border-radius: 1px; }
+.legend__posko { width: 14px; height: 14px; border-radius: 4px; border: 1.3px solid var(--ink); display: grid; place-items: center; color: var(--orange); }
+.legend__posko svg { width: 8px; height: 8px; }
+.legend__river { width: 22px; height: 4px; border-radius: 2px; background: var(--blue); box-shadow: 0 0 0 1.5px var(--blue-soft); }
+.legend__scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.legend__scale span { height: 5px; border-radius: 2px; }
+.legend__scale-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font-size: 8.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 6px 0 12px; }
+.legend__zones { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 18px; row-gap: 8px; font-size: 8.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.legend__hatch { width: 20px; height: 12px; border-radius: 2px; border: 1.2px solid var(--c); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 70%, transparent) 0 1.4px, color-mix(in srgb, var(--c) 22%, transparent) 1.4px 4px); }
+.legend__sempadan { width: 20px; height: 12px; border-radius: 2px; border: 1.2px dashed var(--blue); background: color-mix(in srgb, var(--blue) 16%, transparent); }
