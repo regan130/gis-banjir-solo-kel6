@@ -203,6 +203,8 @@ window.BPBD = window.BPBD || {};
                 "success"
             );
         } catch (err) {
+            const resBox = document.getElementById("warga-nearest-result");
+            if (resBox) resBox.classList.add("hidden");
             BPBD.showToast(`Gagal mencari posko terdekat: ${err.message}`, "danger");
         }
     }
