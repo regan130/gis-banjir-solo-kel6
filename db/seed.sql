@@ -110,7 +110,14 @@ INSERT INTO sensor (nama_sensor, status, ketinggian_air_cm, waktu_update, lokasi
     ('Sensor Tanggul Ngringo Utara',   'NORMAL',  128, NOW() - INTERVAL '15 minutes', ST_SetSRID(ST_MakePoint(110.8750, -7.5331), 4326)::geography),
     ('Sensor Bendung Kebakkramat',     'WASPADA', 158, NOW() - INTERVAL '12 minutes', ST_SetSRID(ST_MakePoint(110.8838, -7.5210), 4326)::geography),
     ('Sensor Jembatan Kemiri',         'NORMAL',  112, NOW() - INTERVAL '18 minutes', ST_SetSRID(ST_MakePoint(110.8918, -7.5101), 4326)::geography);
-
+    ('Sensor Kali Pepe Tirtonadi',     'WASPADA', 168, NOW() - INTERVAL '8 minutes', ST_SetSRID(ST_MakePoint(110.8185, -7.5515), 4326)::geography),
+    ('Sensor Kali Anyar Nusukan',      'NORMAL',  114, NOW() - INTERVAL '16 minutes', ST_SetSRID(ST_MakePoint(110.8245, -7.5415), 4326)::geography),
+    ('Sensor Kali Premulung Laweyan',  'NORMAL',  105, NOW() - INTERVAL '17 minutes', ST_SetSRID(ST_MakePoint(110.7965, -7.5715), 4326)::geography),
+    ('Sensor Kali Wingko Serengan',    'SIAGA',   209, NOW() - INTERVAL '6 minutes', ST_SetSRID(ST_MakePoint(110.8215, -7.5885), 4326)::geography),
+    ('Sensor Drainase Pasar Kliwon',   'WASPADA', 172, NOW() - INTERVAL '10 minutes', ST_SetSRID(ST_MakePoint(110.8315, -7.5775), 4326)::geography),
+    ('Sensor Bendung Karet Mojosongo', 'NORMAL',  122, NOW() - INTERVAL '19 minutes', ST_SetSRID(ST_MakePoint(110.8445, -7.5475), 4326)::geography),
+    ('Sensor Kali Jenes Kartasura',    'NORMAL',   96, NOW() - INTERVAL '20 minutes', ST_SetSRID(ST_MakePoint(110.7790, -7.5620), 4326)::geography),
+    ('Sensor Tributari Jaten',         'NORMAL',  108, NOW() - INTERVAL '15 minutes', ST_SetSRID(ST_MakePoint(110.8840, -7.5645), 4326)::geography)
 
         -- --------------------------------------------------------------------
         -- 4. RIWAYAT SENSOR (Tren 6 Jam Terakhir untuk Grafik BPBD Chart.js)
