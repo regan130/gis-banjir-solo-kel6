@@ -18,33 +18,101 @@ BEGIN
     -- Jalankan seeding hanya jika tabel sungai masih kosong (idempoten)
     IF NOT EXISTS (SELECT 1 FROM sungai) THEN
 
-        -- --------------------------------------------------------------------
-        -- 1. SUNGAI BENGAWAN SOLO (1 LineString realistis melintasi Solo Raya)
-        -- --------------------------------------------------------------------
-        INSERT INTO sungai (nama_sungai, alur)
-        VALUES (
-            'Sungai Bengawan Solo',
-            ST_GeogFromText(
-                'SRID=4326;LINESTRING(
-                    110.8125 -7.6195,
-                    110.8168 -7.6128,
-                    110.8208 -7.6062,
-                    110.8275 -7.5992,
-                    110.8342 -7.5922,
-                    110.8405 -7.5848,
-                    110.8458 -7.5772,
-                    110.8515 -7.5705,
-                    110.8575 -7.5648,
-                    110.8628 -7.5592,
-                    110.8685 -7.5515,
-                    110.8745 -7.5425,
-                    110.8810 -7.5335,
-                    110.8880 -7.5238,
-                    110.8955 -7.5140
-                )'
-            )
-        );
+        """
 
+Sumber data: (c) OpenStreetMap contributors, lisensi ODbL.
+Hanya memakai library bawaan Python.
+"""
+import json
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+# Batas wilayah (bounding box): selatan, barat, utara, timur
+# Mencakup ruas Bengawan Solo dari Sukoharjo (selatan) sampai Kebakkramat (utara)
+SELATAN, BARAT, UTARA, TIMUR = -7.63, 110.78, -7.50, 110.93
+
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+QUERY = f"""
+[out:json][timeout:60];
+way["waterway"="river"]["name"~"Bengawan Solo",i]({SELATAN},{BARAT},{UTARA},{TIMUR});
+out geom;
+"""
+
+DB_DIR = Path(__file__).resolve().parent
+
+
+def ambil_dari_overpass() -> dict:
+    data = urllib.parse.urlencode({"data": QUERY}).encode("utf-8")
+    req = urllib.request.Request(
+        OVERPASS_URL, data=data, headers={"User-Agent": "tugas-basis-data-kel6"}
+    )
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        return json.load(resp)
+
+
+def ke_geojson(osm: dict) -> dict:
+    # Setiap "way" OSM jadi satu garis; semuanya disimpan sebagai MultiLineString.
+    # Penggabungan jadi satu garis dilakukan di PostGIS (ST_LineMerge).
+    garis = []
+    for el in osm.get("elements", []):
+        if el.get("type") == "way" and "geometry" in el:
+            garis.append([[p["lon"], p["lat"]] for p in el["geometry"]])
+    if not garis:
+        raise SystemExit("Tidak ada data sungai yang ditemukan. Cek bounding box atau nama sungai.")
+    return {
+        "type": "Feature",
+        "properties": {
+            "nama": "Sungai Bengawan Solo",
+            "sumber": "OpenStreetMap contributors (ODbL), diambil via Overpass API",
+            "jumlah_way": len(garis),
+        },
+        "geometry": {"type": "MultiLineString", "coordinates": garis},
+    }
+
+
+def buat_sql(feature: dict) -> str:
+    geom_json = json.dumps(feature["geometry"], separators=(",", ":"))
+    return f"""        -- 1. SUNGAI BENGAWAN SOLO (dari OpenStreetMap, (c) OpenStreetMap contributors, ODbL)
+        --    Potongan way OSM digabung (ST_LineMerge), dipotong ke wilayah studi
+        --    (ST_Intersection dengan bounding box), lalu diambil ruas terpanjang.
+        WITH potongan AS (
+            SELECT (ST_Dump(
+                ST_LineMerge(
+                    ST_Intersection(
+                        ST_SetSRID(ST_GeomFromGeoJSON('{geom_json}'), 4326),
+                        ST_MakeEnvelope({BARAT}, {SELATAN}, {TIMUR}, {UTARA}, 4326)
+                    )
+                )
+            )).geom AS geom
+        )
+        INSERT INTO sungai (nama_sungai, alur)
+        SELECT 'Sungai Bengawan Solo', geom::geography
+        FROM potongan
+        WHERE ST_GeometryType(geom) = 'ST_LineString'
+        ORDER BY ST_Length(geom::geography) DESC
+        LIMIT 1;
+"""
+
+
+def main():
+    print("Mengambil data dari Overpass API ...")
+    feature = ke_geojson(ambil_dari_overpass())
+    print(f"Ditemukan {feature['properties']['jumlah_way']} potongan (way) sungai.")
+
+    geojson_path = DB_DIR / "sungai_bengawan_solo_osm.geojson"
+    geojson_path.write_text(json.dumps(feature, indent=2), encoding="utf-8")
+
+    sql_path = DB_DIR / "sungai_osm_insert.sql"
+    sql_path.write_text(buat_sql(feature), encoding="utf-8")
+
+    print(f"Tersimpan: {geojson_path.name} dan {sql_path.name}")
+    print("Langkah berikutnya: ganti bagian '1. SUNGAI BENGAWAN SOLO' di seed.sql dengan isi sungai_osm_insert.sql")
+
+
+if __name__ == "__main__":
+    main()
+                   
         -- --------------------------------------------------------------------
         -- 2. ZONA RAWAN BANJIR (4 Poligon ST_Buffer + Warna Bertingkat BPBD)
         -- --------------------------------------------------------------------
