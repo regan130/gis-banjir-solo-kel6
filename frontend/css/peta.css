@@ -5,10 +5,10 @@
 .leaflet-container { background: var(--bg); font-family: var(--font); }
 .leaflet-container a { color: var(--orange-ink); }
 
-/* Basemap CARTO (data OpenStreetMap) diwarnai agar senada dengan desain */
-[data-theme="light"] .tiles-theme, :root:not([data-theme="dark"]) .tiles-theme { filter: sepia(0.32) saturate(0.85) brightness(0.98) contrast(0.96); }
-[data-theme="dark"] .tiles-theme { filter: saturate(0.7) brightness(1.08) hue-rotate(-8deg); }
-[data-theme="dark"] .tiles-osm { filter: invert(0.92) hue-rotate(180deg) saturate(0.5) brightness(0.85) contrast(0.9); }
+/* Basemap OpenStreetMap diwarnai agar senada dengan desain */
+:root:not([data-theme="dark"]) .tiles-theme { filter: grayscale(0.6) sepia(0.35) saturate(0.9) brightness(1.03) contrast(0.88); }
+[data-theme="dark"] .tiles-theme { filter: invert(1) hue-rotate(185deg) grayscale(0.55) brightness(0.78) contrast(0.92); }
+[data-theme="dark"] .tiles-osm { filter: brightness(0.85); }
 
 .leaflet-control-attribution {
   background: color-mix(in srgb, var(--surface) 80%, transparent) !important;
@@ -33,6 +33,9 @@
 }
 .mk-sensor--awas::after { animation-delay: 1s; }
 @keyframes ping { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+/* Sensor anak sungai: kotak (tidak diputar) */
+.mk-sensor--anak .mk-sensor__shape { transform: none; inset: 3.5px; border-radius: 2px; }
+.mk-sensor--anak.mk-sensor--awas .mk-sensor__shape { inset: 2.5px; }
 .mk-sensor.is-selected .mk-sensor__shape { box-shadow: 0 0 0 4px rgba(232,122,36,.35); }
 
 /* ---------- Penanda posko ---------- */
@@ -96,12 +99,15 @@
 /* Legenda */
 .legend, .legend-card, .layers-pop__legend { font-size: 10px; }
 .legend__title { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
-.legend__row { display: flex; align-items: center; gap: 16px; font-weight: 600; margin-bottom: 12px; }
-.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.legend__row { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; align-items: center; column-gap: 16px; row-gap: 7px; font-weight: 600; margin-bottom: 12px; }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .legend__diamond { width: 9px; height: 9px; transform: rotate(45deg); background: var(--orange); border-radius: 1px; }
 .legend__posko { width: 14px; height: 14px; border-radius: 4px; border: 1.3px solid var(--ink); display: grid; place-items: center; color: var(--orange); }
 .legend__posko svg { width: 8px; height: 8px; }
 .legend__river { width: 22px; height: 4px; border-radius: 2px; background: var(--blue); box-shadow: 0 0 0 1.5px var(--blue-soft); }
+.legend__river--anak { height: 0; background: none; box-shadow: none; border-top: 2.4px dashed #7FA9C9; }
+[data-theme="dark"] .legend__river--anak { border-top-color: #5A8FC2; }
+.legend__square { width: 9px; height: 9px; background: var(--orange); border-radius: 1.5px; }
 .legend__scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
 .legend__scale span { height: 5px; border-radius: 2px; }
 .legend__scale-labels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font-size: 8.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 6px 0 12px; }

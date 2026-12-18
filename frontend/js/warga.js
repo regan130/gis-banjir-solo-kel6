@@ -411,9 +411,11 @@
     return `
       <p class="legend__title">Legenda</p>
       <div class="legend__row">
-        <span class="legend__item"><span class="legend__diamond"></span>Sensor air</span>
-        <span class="legend__item"><span class="legend__posko">${S.POSKO_SVG}</span>Posko</span>
-        <span class="legend__item"><span class="legend__river"></span>Sungai</span>
+        <span class="legend__item"><span class="legend__diamond"></span>Sensor sungai utama</span>
+        <span class="legend__item"><span class="legend__square"></span>Sensor anak sungai</span>
+        <span class="legend__item"><span class="legend__river"></span>Bengawan Solo</span>
+        <span class="legend__item"><span class="legend__river legend__river--anak"></span>Anak sungai</span>
+        <span class="legend__item"><span class="legend__posko">${S.POSKO_SVG}</span>Posko evakuasi</span>
       </div>
       <div class="legend__scale"><span style="background:#2E9B6A"></span><span style="background:#E3B21C"></span><span style="background:#E87A24"></span><span style="background:#D92B2B"></span></div>
       <div class="legend__scale-labels"><span>Normal</span><span>Waspada</span><span>Siaga</span><span>Awas</span></div>

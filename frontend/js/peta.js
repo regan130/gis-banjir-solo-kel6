@@ -8,6 +8,8 @@
 
   /* ---------- Basemap ---------- */
   const ATTR_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  // Tile OpenStreetMap tidak butuh API key. Mode "theme" diberi filter CSS agar senada
+  // dengan desain (krem untuk tema terang, gelap untuk tema gelap); "osm" tampil apa adanya.
   const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const BASEMAPS = {
     theme: {
@@ -52,13 +54,15 @@
 
   /* ---------- Ikon penanda ---------- */
   const POSKO_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M12 4 21 20H3Z"/></svg>';
-  function sensorIcon(status, selected) {
+  /* Sensor Bengawan Solo = belah ketupat; sensor anak sungai = kotak */
+  function sensorIcon(status, selected, jenis) {
     const st = String(status || "NORMAL").toUpperCase();
+    const anak = String(jenis || "").toUpperCase() === "ANAK_SUNGAI";
     return L.divIcon({
       className: "mk",
       iconSize: [18, 18],
       iconAnchor: [9, 9],
-      html: `<div class="mk-sensor mk-sensor--${st.toLowerCase()} ${selected ? "is-selected" : ""}" style="--c:${S.STATUS_COLOR[st] || S.STATUS_COLOR.NORMAL}"><div class="mk-sensor__shape"></div></div>`,
+      html: `<div class="mk-sensor mk-sensor--${st.toLowerCase()}${anak ? " mk-sensor--anak" : ""} ${selected ? "is-selected" : ""}" style="--c:${S.STATUS_COLOR[st] || S.STATUS_COLOR.NORMAL}"><div class="mk-sensor__shape"></div></div>`,
     });
   }
   function poskoIcon(p, active) {
@@ -92,7 +96,7 @@
         <h3 class="sensor-pop__name">${S.esc(p.nama_sensor)}</h3>
         <div class="sensor-pop__value"><strong style="color:${valColor}">${S.fmt.num(p.ketinggian_air_cm)}</strong><span>cm tinggi air</span></div>
         ${gaugeHtml(p.ketinggian_air_cm)}
-        <div class="sensor-pop__meta">${p.nama_sungai ? S.esc(p.nama_sungai) : ""}${p.dalam_zona_rawan && p.tingkat_zona ? ` · zona rawan ${S.esc(S.fmt.title(p.tingkat_zona))}` : ""}</div>
+        <div class="sensor-pop__meta">${p.jenis_sungai === "ANAK_SUNGAI" ? "Sensor anak sungai" : "Sensor sungai utama"}${p.nama_sungai ? ` · ${S.esc(p.nama_sungai)}` : ""}${p.dalam_zona_rawan && p.tingkat_zona ? ` · zona rawan ${S.esc(S.fmt.title(p.tingkat_zona))}` : ""}</div>
       </div>`;
   };
   S.gaugeHtml = gaugeHtml;
@@ -150,7 +154,7 @@
       this.basemapKind = kind in BASEMAPS ? kind : "theme";
       const cfg = BASEMAPS[this.basemapKind][this.theme];
       if (this.tiles) this.map.removeLayer(this.tiles);
-      this.tiles = L.tileLayer(cfg.url, { attribution: cfg.attr, className: cfg.cls, subdomains: "abcd", maxZoom: 19, crossOrigin: true }).addTo(this.map);
+      this.tiles = L.tileLayer(cfg.url, { attribution: cfg.attr, className: cfg.cls, maxZoom: 19 }).addTo(this.map);
     }
 
     /* ---------- Data ---------- */
@@ -171,7 +175,7 @@
 
     riverColors() {
       return this.theme === "dark"
-        ? { casing: "#1D3A55", main: "#3F8FD0", anak: "#2D5F8A" }
+        ? { casing: "#1D3A55", main: "#3F8FD0", anak: "#5A8FC2" }
         : { casing: "#A8C9DF", main: "#3D7FB0", anak: "#7FA9C9" };
     }
 
@@ -181,7 +185,7 @@
       const c = this.riverColors();
       const feats = this.data.sungai.features || [];
       feats.filter((f) => f.properties.jenis_sungai !== "UTAMA").forEach((f) => {
-        L.geoJSON(f, { pane: "sungai", interactive: false, style: { color: c.anak, weight: 2, opacity: 0.95 } }).addTo(g);
+        L.geoJSON(f, { pane: "sungai", interactive: false, style: { color: c.anak, weight: 2.4, opacity: 0.95, dashArray: "6 4", lineCap: "round" } }).addTo(g);
       });
       feats.filter((f) => f.properties.jenis_sungai === "UTAMA").forEach((f) => {
         L.geoJSON(f, { pane: "sungai", interactive: false, style: { color: c.casing, weight: 9, opacity: 0.9, lineCap: "round" } }).addTo(g);
@@ -222,7 +226,7 @@
       if (!this.data.sensor) return;
       (this.data.sensor.features || []).forEach((f) => {
         const p = f.properties;
-        const m = L.marker([p.lat, p.lon], { icon: sensorIcon(p.status), keyboard: true, title: p.nama_sensor, zIndexOffset: S.statusRank(p.status) * 100 + 500 });
+        const m = L.marker([p.lat, p.lon], { icon: sensorIcon(p.status, false, p.jenis_sungai), keyboard: true, title: p.nama_sensor, zIndexOffset: S.statusRank(p.status) * 100 + 500 });
         m.on("click", (e) => { if (this.handlers.sensor) this.handlers.sensor(p, m, e); });
         m.addTo(g);
         this.sensorMarkers.set(p.id_sensor, m);
