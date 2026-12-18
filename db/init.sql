@@ -51,9 +51,12 @@ CREATE INDEX IF NOT EXISTS idx_posko_lokasi
     ON posko USING GIST (lokasi);
 
 -- 5. Tabel Sungai (Geometri Garis / LineString)
+--    jenis_sungai: UTAMA (Bengawan Solo) atau ANAK_SUNGAI (Kali Pepe, Kali Anyar, dst.)
 CREATE TABLE IF NOT EXISTS sungai (
     id_sungai          SERIAL PRIMARY KEY,
     nama_sungai        VARCHAR(120) NOT NULL,
+    jenis_sungai       VARCHAR(20)  NOT NULL DEFAULT 'UTAMA'
+                       CHECK (jenis_sungai IN ('UTAMA', 'ANAK_SUNGAI')),
     alur               GEOGRAPHY(LineString, 4326) NOT NULL
 );
 
@@ -89,3 +92,18 @@ CREATE TABLE IF NOT EXISTS peringatan_dini (
 
 CREATE INDEX IF NOT EXISTS idx_peringatan_active
     ON peringatan_dini (is_active, created_at DESC);
+
+-- 8. Tabel Jembatan Penyeberangan Bengawan Solo (Geometri Titik / Point)
+--    Sumber: OpenStreetMap (bridge=yes yang memotong garis sungai utama). Hanya jembatan jalan umum
+--    yang bisa dilalui kendaraan; jembatan tol (motorway) dan motor_vehicle=no dikecualikan.
+--    Dipakai untuk membentuk rute evakuasi warga -> jembatan -> posko jika posko di seberang sungai.
+CREATE TABLE IF NOT EXISTS jembatan (
+    id_jembatan        SERIAL PRIMARY KEY,
+    nama_jembatan      VARCHAR(120) NOT NULL,
+    jenis_jalan        VARCHAR(30)  NOT NULL,
+    osm_way            VARCHAR(120) NOT NULL,
+    lokasi             GEOGRAPHY(Point, 4326) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_jembatan_lokasi
+    ON jembatan USING GIST (lokasi);

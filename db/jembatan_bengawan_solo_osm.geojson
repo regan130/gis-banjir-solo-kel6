@@ -1,0 +1,287 @@
+{
+  "type": "FeatureCollection",
+  "generator": "overpass-turbo",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "timestamp": "2026-12-18T04:02:20Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "way/104305478",
+      "properties": {
+        "@id": "way/104305478",
+        "alt_name": "Jalan Raya Solo - Ngawi",
+        "bridge": "yes",
+        "highway": "primary",
+        "layer": "1",
+        "name": "Jembatan Jurug C",
+        "name:en": "Jurug C Bridge",
+        "oneway": "yes",
+        "ref": "17"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.862672,
+            -7.5662589
+          ],
+          [
+            110.8603601,
+            -7.5661289
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/104400453",
+      "properties": {
+        "@id": "way/104400453",
+        "bridge": "yes",
+        "highway": "secondary",
+        "layer": "1",
+        "name": "Jembatan Mojo"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8394701,
+            -7.5890058
+          ],
+          [
+            110.8411909,
+            -7.5898441
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/104407616",
+      "properties": {
+        "@id": "way/104407616",
+        "bridge": "yes",
+        "bridge:name": "Jembatan Bacem",
+        "highway": "primary",
+        "layer": "1",
+        "name": "Jalan Raya Telukan",
+        "oneway": "yes",
+        "ref": "237",
+        "source": "Bing"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8188999,
+            -7.6126128
+          ],
+          [
+            110.8189872,
+            -7.6130799
+          ],
+          [
+            110.8190864,
+            -7.6136621
+          ],
+          [
+            110.8191776,
+            -7.6143161
+          ],
+          [
+            110.8192946,
+            -7.6150802
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/104407630",
+      "properties": {
+        "@id": "way/104407630",
+        "bridge": "yes",
+        "highway": "tertiary",
+        "layer": "1",
+        "name": "Jembatan Pondok"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8065894,
+            -7.6227304
+          ],
+          [
+            110.8086835,
+            -7.6233175
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/104407637",
+      "properties": {
+        "@id": "way/104407637",
+        "bridge": "yes",
+        "bridge:name": "Jembatan Bacem",
+        "highway": "primary",
+        "layer": "1",
+        "name": "Jalan Raya Telukan",
+        "oneway": "yes",
+        "ref": "237",
+        "source": "Bing"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8191865,
+            -7.6150869
+          ],
+          [
+            110.8189684,
+            -7.6137153
+          ],
+          [
+            110.8188906,
+            -7.6131836
+          ],
+          [
+            110.8188026,
+            -7.6126856
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/228489824",
+      "properties": {
+        "@id": "way/228489824",
+        "bridge": "yes",
+        "highway": "trunk",
+        "layer": "1",
+        "name": "Jalan Ring Road",
+        "oneway": "yes",
+        "ref": "17"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.872337,
+            -7.5443272
+          ],
+          [
+            110.8726146,
+            -7.5445459
+          ],
+          [
+            110.8729224,
+            -7.5447826
+          ],
+          [
+            110.8733106,
+            -7.5450704
+          ],
+          [
+            110.8737606,
+            -7.5453928
+          ],
+          [
+            110.8740831,
+            -7.5456281
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/329443571",
+      "properties": {
+        "@id": "way/329443571",
+        "bridge": "yes",
+        "highway": "trunk",
+        "layer": "1",
+        "name": "Jalan Ring Road",
+        "oneway": "yes",
+        "ref": "17"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8740462,
+            -7.5457092
+          ],
+          [
+            110.8732831,
+            -7.5451535
+          ],
+          [
+            110.8727776,
+            -7.5447906
+          ],
+          [
+            110.8722934,
+            -7.544401
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/776280302",
+      "properties": {
+        "@id": "way/776280302",
+        "bridge": "yes",
+        "highway": "unclassified",
+        "layer": "1",
+        "name": "Jembatan Sapen"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8971655,
+            -7.5030883
+          ],
+          [
+            110.8979917,
+            -7.5035131
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "way/1577204988",
+      "properties": {
+        "@id": "way/1577204988",
+        "alt_name": "Jalan Raya Solo - Ngawi",
+        "bridge": "yes",
+        "highway": "primary",
+        "layer": "1",
+        "name": "Jembatan Jurug B",
+        "oneway": "yes",
+        "ref": "17"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            110.8603697,
+            -7.5658911
+          ],
+          [
+            110.8626767,
+            -7.5661334
+          ]
+        ]
+      }
+    }
+  ]
+}

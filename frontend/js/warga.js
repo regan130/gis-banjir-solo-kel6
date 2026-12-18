@@ -203,8 +203,11 @@ window.BPBD = window.BPBD || {};
                 "success"
             );
             if (nearest.menyeberang_sungai) {
+                const via = nearest.nama_jembatan
+                    ? `Rute diarahkan lewat ${nearest.nama_jembatan}.`
+                    : "Gunakan jembatan terdekat yang aman.";
                 BPBD.showToast(
-                    "Tidak ada posko di sisi sungai yang sama dalam jangkauan. Posko ini berada di seberang Bengawan Solo: gunakan jembatan terdekat yang aman.",
+                    `Tidak ada posko di sisi sungai yang sama dalam jangkauan. Posko ini berada di seberang Bengawan Solo. ${via}`,
                     "warning"
                 );
             }

@@ -138,16 +138,18 @@ window.BPBD = window.BPBD || {};
     // =========================================================================
     // CUSTOM MARKER ICONS
     // =========================================================================
-    function makeSensorIcon(status) {
+    function makeSensorIcon(status, jenisSungai) {
         const isAwas = status === "AWAS";
+        // Sensor anak sungai berbentuk kotak; sensor sungai utama tetap lingkaran
+        const bentuk = jenisSungai === "ANAK_SUNGAI" ? " shape-kotak" : "";
         const html = isAwas
             ? `<div class="sensor-pin-wrap">
                    <span class="sensor-pulse-2"></span>
                    <span class="sensor-pulse-1"></span>
-                   <span class="sensor-pin-core st-AWAS"></span>
+                   <span class="sensor-pin-core st-AWAS${bentuk}"></span>
                </div>`
             : `<div class="sensor-pin-wrap">
-                   <span class="sensor-pin-core st-${BPBD.escapeHtml(status)}"></span>
+                   <span class="sensor-pin-core st-${BPBD.escapeHtml(status)}${bentuk}"></span>
                </div>`;
 
         return L.divIcon({
@@ -208,13 +210,21 @@ window.BPBD = window.BPBD || {};
         const geojson = await BPBD.apiFetch("/api/layers/sungai");
         sungaiGroup.clearLayers();
 
+        const isAnak = (f) => f.properties.jenis_sungai === "ANAK_SUNGAI";
+
+        // Bayangan lebar hanya untuk sungai utama (Bengawan Solo)
         L.geoJSON(geojson, {
+            filter: (f) => !isAnak(f),
             style: { color: "#38BDF8", weight: 8, opacity: 0.28, lineCap: "round" },
             interactive: false,
         }).addTo(sungaiGroup);
 
         L.geoJSON(geojson, {
-            style: { color: "#0EA5E9", weight: 3.8, opacity: 0.95, lineCap: "round" },
+            // Sungai utama: biru tebal. Anak sungai: biru muda, tipis, putus-putus halus
+            style: (f) =>
+                isAnak(f)
+                    ? { color: "#7DD3FC", weight: 2.2, opacity: 0.9, dashArray: "6, 4", lineCap: "round" }
+                    : { color: "#0EA5E9", weight: 3.8, opacity: 0.95, lineCap: "round" },
             onEachFeature: (feature, layer) => {
                 const p = feature.properties;
                 layer.on("click", (e) => {
@@ -225,7 +235,7 @@ window.BPBD = window.BPBD || {};
                 });
                 layer.bindPopup(`
                     <div class="p-3.5">
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #38BDF8;">Alur Sungai (LineString)</div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #38BDF8;">${p.jenis_sungai === "ANAK_SUNGAI" ? "Anak Sungai" : "Sungai Utama"} (LineString)</div>
                         <h4 class="font-display font-bold text-sm mt-0.5">${BPBD.escapeHtml(p.nama_sungai)}</h4>
                         <div class="mt-2 pt-2 border-t text-xs flex justify-between" style="border-color: var(--border-hairline);">
                             <span style="color: var(--text-secondary);">Panjang Ruas</span>
@@ -332,6 +342,7 @@ window.BPBD = window.BPBD || {};
                     <span class="pill-status pill-${BPBD.escapeHtml(p.status)}">${BPBD.escapeHtml(p.status)}</span>
                 </div>
                 <h4 class="font-display font-bold text-sm leading-snug">${BPBD.escapeHtml(p.nama_sensor)}</h4>
+                <div class="text-[10.5px] mt-0.5" style="color: var(--text-secondary);">${p.jenis_sungai === "ANAK_SUNGAI" ? "Sensor anak sungai" : "Sensor sungai utama"}${p.nama_sungai ? " &middot; " + BPBD.escapeHtml(p.nama_sungai) : ""}</div>
                 <div class="mt-2 flex items-baseline justify-between rounded-xl px-3 py-2" style="background: var(--bg-inset);">
                     <span class="text-[11px]" style="color: var(--text-secondary);">Tinggi Muka Air</span>
                     <span class="font-display text-xl font-bold" style="color: ${p.status === "AWAS" ? "#F87171" : "var(--bpbd-orange)"};">${p.ketinggian_air_cm} <small class="text-xs font-normal">cm</small></span>
@@ -354,7 +365,7 @@ window.BPBD = window.BPBD || {};
         geojson.features.forEach((f) => {
             const p = f.properties;
             const marker = L.marker([p.lat, p.lon], {
-                icon: makeSensorIcon(p.status),
+                icon: makeSensorIcon(p.status, p.jenis_sungai),
                 zIndexOffset: p.status === "AWAS" ? 900 : 400,
             });
             marker.bindPopup(() => buildSensorPopup(p), { maxWidth: 300 });
@@ -585,8 +596,18 @@ window.BPBD = window.BPBD || {};
                 },
             }).addTo(citizenRouteGroup);
 
-            const midLat = (lat + nearestData.posko_lat) / 2;
-            const midLon = (lon + nearestData.posko_lon) / 2;
+            const lewatJembatan = nearestData.jembatan_lat !== null && nearestData.jembatan_lat !== undefined;
+            if (lewatJembatan) {
+                // Tandai jembatan yang dipakai untuk menyeberang Bengawan Solo
+                L.circleMarker([nearestData.jembatan_lat, nearestData.jembatan_lon], {
+                    radius: 8, color: "#FFFFFF", weight: 2.5, fillColor: "#E87A24", fillOpacity: 1,
+                })
+                    .bindTooltip(`Menyeberang lewat ${nearestData.nama_jembatan}`, { direction: "top", permanent: true, offset: [0, -8] })
+                    .addTo(citizenRouteGroup);
+            }
+
+            const midLat = lewatJembatan ? nearestData.jembatan_lat : (lat + nearestData.posko_lat) / 2;
+            const midLon = lewatJembatan ? nearestData.jembatan_lon : (lon + nearestData.posko_lon) / 2;
             L.marker([midLat, midLon], {
                 interactive: false,
                 zIndexOffset: 980,
@@ -599,6 +620,7 @@ window.BPBD = window.BPBD || {};
             }).addTo(citizenRouteGroup);
 
             const bounds = L.latLngBounds([lat, lon], [nearestData.posko_lat, nearestData.posko_lon]);
+            if (lewatJembatan) bounds.extend([nearestData.jembatan_lat, nearestData.jembatan_lon]);
             map.fitBounds(bounds, { paddingTopLeft: [420, 120], paddingBottomRight: [80, 90], maxZoom: 15 });
         } else {
             highlightState.citizenTargetPoskoId = null;

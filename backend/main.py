@@ -253,11 +253,12 @@ def get_layer_sungai(db: Session = Depends(get_db)):
             SELECT
                 id_sungai,
                 nama_sungai,
+                jenis_sungai,
                 ROUND(ST_Length(alur)::numeric, 2) AS panjang_meter,
                 ROUND((ST_Length(alur) / 1000.0)::numeric, 2) AS panjang_km,
                 ST_AsGeoJSON(alur::geometry)::json AS geometry
             FROM sungai
-            ORDER BY id_sungai;
+            ORDER BY CASE jenis_sungai WHEN 'UTAMA' THEN 2 ELSE 1 END, id_sungai;
             """
         )
     ).mappings().all()
@@ -270,6 +271,7 @@ def get_layer_sungai(db: Session = Depends(get_db)):
             "properties": {
                 "id_sungai": r["id_sungai"],
                 "nama_sungai": r["nama_sungai"],
+                "jenis_sungai": r["jenis_sungai"],
                 "panjang_meter": float(r["panjang_meter"]),
                 "panjang_km": float(r["panjang_km"]),
             },
@@ -339,10 +341,19 @@ def get_layer_sensor(db: Session = Depends(get_db)):
                 ST_AsGeoJSON(s.lokasi::geometry)::json AS geometry,
                 (z.id_zona IS NOT NULL) AS dalam_zona_rawan,
                 z.nama_zona,
-                z.tingkat AS tingkat_zona
+                z.tingkat AS tingkat_zona,
+                sg.nama_sungai,
+                sg.jenis_sungai
             FROM sensor s
             LEFT JOIN zona_rawan z
                 ON ST_Intersects(s.lokasi, z.area)
+            -- Sungai terdekat dari sensor (KNN <->): menentukan sensor sungai utama / anak sungai
+            LEFT JOIN LATERAL (
+                SELECT r.nama_sungai, r.jenis_sungai
+                FROM sungai r
+                ORDER BY r.alur <-> s.lokasi
+                LIMIT 1
+            ) sg ON TRUE
             ORDER BY
                 s.id_sensor,
                 CASE z.tingkat WHEN 'KRITIS' THEN 1 WHEN 'TINGGI' THEN 2 WHEN 'SEDANG' THEN 3 ELSE 4 END;
@@ -366,6 +377,8 @@ def get_layer_sensor(db: Session = Depends(get_db)):
                 "dalam_zona_rawan": bool(r["dalam_zona_rawan"]),
                 "nama_zona": r["nama_zona"],
                 "tingkat_zona": r["tingkat_zona"],
+                "nama_sungai": r["nama_sungai"],
+                "jenis_sungai": r["jenis_sungai"],
             },
         }
         for r in rows
@@ -641,40 +654,79 @@ def query_evakuasi_warga(
     lon: float = Query(..., ge=-180, le=180, description="Longitude lokasi warga"),
     db: Session = Depends(get_db),
 ):
-    # Cari 4 posko terdekat yang masih memiliki sisa kapasitas (prioritas tersedia)
+    # Cari 4 posko terbaik dalam jangkauan layanan:
+    #   1. utamakan posko di SISI SUNGAI UTAMA YANG SAMA (garis warga->posko tidak memotong Bengawan Solo)
+    #   2. utamakan posko yang masih punya sisa kapasitas
+    #   3. urutkan berdasarkan jarak rute
+    # Jika posko di seberang sungai, rute dibelokkan lewat jembatan dengan total jarak terpendek:
+    #   warga -> jembatan -> posko
     rows = db.execute(
         text(
             """
             WITH titik_warga AS (
                 SELECT ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography AS geog
+            ),
+            kandidat AS (
+                SELECT
+                    p.id_posko, p.nama_posko, p.kapasitas, p.terisi, p.lokasi,
+                    tw.geog AS warga,
+                    EXISTS (
+                        SELECT 1 FROM sungai s
+                        WHERE s.jenis_sungai = 'UTAMA'
+                          AND ST_Intersects(
+                              ST_MakeLine(tw.geog::geometry, p.lokasi::geometry)::geography,
+                              s.alur
+                          )
+                    ) AS menyeberang_sungai
+                FROM posko p, titik_warga tw
+                WHERE ST_DWithin(p.lokasi, tw.geog, :maks)
+            ),
+            rute AS (
+                SELECT
+                    k.*,
+                    j.nama_jembatan,
+                    j.lokasi AS jembatan_lokasi,
+                    CASE
+                        WHEN k.menyeberang_sungai AND j.lokasi IS NOT NULL
+                            THEN ST_Distance(k.warga, j.lokasi) + ST_Distance(j.lokasi, k.lokasi)
+                        ELSE ST_Distance(k.warga, k.lokasi)
+                    END AS jarak_rute
+                FROM kandidat k
+                LEFT JOIN LATERAL (
+                    SELECT jb.nama_jembatan, jb.lokasi
+                    FROM jembatan jb
+                    WHERE k.menyeberang_sungai
+                    ORDER BY ST_Distance(k.warga, jb.lokasi) + ST_Distance(jb.lokasi, k.lokasi)
+                    LIMIT 1
+                ) j ON TRUE
             )
             SELECT
-                p.id_posko,
-                p.nama_posko,
-                p.kapasitas,
-                p.terisi,
-                GREATEST(0, p.kapasitas - p.terisi) AS sisa_kapasitas,
-                (p.kapasitas > p.terisi) AS tersedia,
-                ST_Y(p.lokasi::geometry) AS posko_lat,
-                ST_X(p.lokasi::geometry) AS posko_lon,
-                ROUND(ST_Distance(p.lokasi, tw.geog)::numeric, 2) AS jarak_meter,
+                id_posko,
+                nama_posko,
+                kapasitas,
+                terisi,
+                GREATEST(0, kapasitas - terisi) AS sisa_kapasitas,
+                (kapasitas > terisi) AS tersedia,
+                ST_Y(lokasi::geometry) AS posko_lat,
+                ST_X(lokasi::geometry) AS posko_lon,
+                ROUND(jarak_rute::numeric, 2) AS jarak_meter,
+                ROUND(ST_Distance(warga, lokasi)::numeric, 2) AS jarak_lurus_meter,
+                menyeberang_sungai,
+                nama_jembatan,
+                ST_Y(jembatan_lokasi::geometry) AS jembatan_lat,
+                ST_X(jembatan_lokasi::geometry) AS jembatan_lon,
                 ST_AsGeoJSON(
-                    ST_MakeLine(tw.geog::geometry, p.lokasi::geometry)
-                )::json AS garis_geojson,
-                -- TRUE jika garis warga -> posko memotong Sungai Bengawan Solo
-                EXISTS (
-                    SELECT 1 FROM sungai s
-                    WHERE ST_Intersects(
-                        ST_MakeLine(tw.geog::geometry, p.lokasi::geometry)::geography,
-                        s.alur
-                    )
-                ) AS menyeberang_sungai
-            FROM posko p, titik_warga tw
-            WHERE ST_DWithin(p.lokasi, tw.geog, :maks)
+                    CASE
+                        WHEN jembatan_lokasi IS NOT NULL
+                            THEN ST_MakeLine(ARRAY[warga::geometry, jembatan_lokasi::geometry, lokasi::geometry])
+                        ELSE ST_MakeLine(warga::geometry, lokasi::geometry)
+                    END
+                )::json AS garis_geojson
+            FROM rute
             ORDER BY
-                menyeberang_sungai ASC,          -- 1. utamakan posko di sisi sungai yang sama
-                (p.kapasitas > p.terisi) DESC,   -- 2. utamakan posko yang masih ada kapasitas
-                p.lokasi <-> tw.geog             -- 3. lalu yang paling dekat
+                menyeberang_sungai ASC,
+                (kapasitas > terisi) DESC,
+                jarak_rute ASC
             LIMIT 4;
             """
         ),
@@ -720,15 +772,19 @@ def query_evakuasi_warga(
             "posko_lat": p_lat,
             "posko_lon": p_lon,
             "jarak_meter": float(r["jarak_meter"]),
+            "jarak_lurus_meter": float(r["jarak_lurus_meter"]),
             "garis_geojson": r["garis_geojson"],
             "menyeberang_sungai": bool(r["menyeberang_sungai"]),
+            "nama_jembatan": r["nama_jembatan"],
+            "jembatan_lat": float(r["jembatan_lat"]) if r["jembatan_lat"] is not None else None,
+            "jembatan_lon": float(r["jembatan_lon"]) if r["jembatan_lon"] is not None else None,
             "google_maps_url": build_google_maps_dir_url(lat, lon, p_lat, p_lon),
         }
 
     formatted = [serialize_posko(r) for r in rows]
     return {
         "query_name": "Rute Evakuasi Posko Terdekat untuk Warga",
-        "postgis_function": "ST_DWithin + ST_Intersects(garis, sungai) + ORDER BY <-> + ST_Distance + ST_MakeLine",
+        "postgis_function": "ST_DWithin + ST_Intersects(garis, sungai utama) + jembatan terdekat (ST_Distance) + ST_MakeLine",
         "titik_warga": {"lat": lat, "lon": lon},
         "dalam_zona_rawan": zona_warga is not None,
         "zona_warga": dict(zona_warga) if zona_warga else None,
@@ -757,6 +813,7 @@ def query_sempadan_sungai(
                 ROUND((ST_Area(ST_Buffer(alur, :jarak)) / 10000.0)::numeric, 2) AS luas_sempadan_ha,
                 ST_AsGeoJSON(ST_Buffer(alur, :jarak)::geometry)::json AS geometry
             FROM sungai
+            WHERE jenis_sungai = 'UTAMA'
             ORDER BY id_sungai;
             """
         ),
@@ -1787,14 +1844,14 @@ def reset_demo_sensor_status(
         "Sensor Tanggul Ngringo Utara": ("NORMAL", 128),
         "Sensor Bendung Kebakkramat": ("WASPADA", 158),
         "Sensor Jembatan Kemiri": ("NORMAL", 112),
-        "Sensor Kali Pepe Tirtonadi": ("WASPADA", 168),
-        "Sensor Kali Anyar Nusukan": ("NORMAL", 114),
-        "Sensor Kali Premulung Laweyan": ("NORMAL", 105),
-        "Sensor Kali Wingko Serengan": ("SIAGA", 209),
-        "Sensor Drainase Pasar Kliwon": ("WASPADA", 172),
-        "Sensor Bendung Karet Mojosongo": ("NORMAL", 122),
-        "Sensor Kali Jenes Kartasura": ("NORMAL", 96),
-        "Sensor Tributari Jaten": ("NORMAL", 108),
+        "Sensor Kali Pepe Tengah": ("WASPADA", 168),
+        "Sensor Kali Anyar Hulu": ("NORMAL", 114),
+        "Sensor Kali Gajah": ("NORMAL", 105),
+        "Sensor Kali Samin Hilir": ("SIAGA", 209),
+        "Sensor Kali Pepe Hilir": ("WASPADA", 172),
+        "Sensor Kali Anyar Hilir": ("NORMAL", 122),
+        "Sensor Kali Pepe Hulu": ("NORMAL", 96),
+        "Sensor Kali Samin Hulu": ("NORMAL", 108),
     }
     for nama, (st, tma) in defaults.items():
         db.execute(

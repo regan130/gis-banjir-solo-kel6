@@ -315,6 +315,22 @@ html, body {
     transition: transform 0.15s ease;
 }
 
+/* Sensor anak sungai: penanda kotak (sensor sungai utama tetap lingkaran) */
+.sensor-pin-core.shape-kotak {
+    border-radius: 3px;
+}
+
+.legend-kotak,
+.legend-bulat {
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid currentColor;
+    display: inline-block;
+}
+
+.legend-kotak { border-radius: 2px; }
+.legend-bulat { border-radius: 9999px; }
+
 .sensor-pin-wrap:hover .sensor-pin-core {
     transform: scale(1.24);
 }

@@ -70,6 +70,7 @@ class Sungai(Base):
 
     id_sungai = Column(Integer, primary_key=True, index=True)
     nama_sungai = Column(String(120), nullable=False)
+    jenis_sungai = Column(String(20), nullable=False, default="UTAMA")  # UTAMA / ANAK_SUNGAI
     alur = Column(
         Geography(geometry_type="LINESTRING", srid=4326, spatial_index=True),
         nullable=False,
@@ -112,3 +113,16 @@ class PeringatanDini(Base):
     wilayah_terdampak = Column(String(220), nullable=False)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Jembatan(Base):
+    __tablename__ = "jembatan"
+
+    id_jembatan = Column(Integer, primary_key=True, index=True)
+    nama_jembatan = Column(String(120), nullable=False)
+    jenis_jalan = Column(String(30), nullable=False)
+    osm_way = Column(String(120), nullable=False)
+    lokasi = Column(
+        Geography(geometry_type="POINT", srid=4326, spatial_index=True),
+        nullable=False,
+    )
