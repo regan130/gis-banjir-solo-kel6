@@ -49,6 +49,11 @@ logger = logging.getLogger("gis_banjir_solo")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
+# Batas jangkauan layanan posko evakuasi (meter). Disamakan dengan batas maksimal slider radius.
+MAX_JARAK_EVAKUASI_M = 5000
+
+DEFAULT_TMA_BY_STATUS = {
+
 DEFAULT_TMA_BY_STATUS = {
     "NORMAL": 115,
     "WASPADA": 170,
@@ -488,8 +493,8 @@ def query_posko_dalam_radius(
     lon: float = Query(..., ge=-180, le=180, description="Bujur (Longitude) titik lokasi"),
     radius: float = Query(
         2000,
-        ge=100,
-        le=25000,
+        ge=500,
+        le=MAX_JARAK_EVAKUASI_M,
         description="Radius pencarian dalam meter (500 - 5000 m)",
     ),
     db: Session = Depends(get_db),
@@ -659,17 +664,24 @@ def query_evakuasi_warga(
                     ST_MakeLine(tw.geog::geometry, p.lokasi::geometry)
                 )::json AS garis_geojson
             FROM posko p, titik_warga tw
+            WHERE ST_DWithin(p.lokasi, tw.geog, :maks)
             ORDER BY
                 (p.kapasitas > p.terisi) DESC,
                 p.lokasi <-> tw.geog
             LIMIT 4;
             """
         ),
-        {"lat": lat, "lon": lon},
+        {"lat": lat, "lon": lon, "maks": MAX_JARAK_EVAKUASI_M},
     ).mappings().all()
 
     if not rows:
-        raise HTTPException(status_code=404, detail="Belum ada posko evakuasi terdaftar.")
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"Lokasi di luar jangkauan layanan: tidak ada posko evakuasi dalam radius "
+                f"{MAX_JARAK_EVAKUASI_M // 1000} km dari titik ini. Pilih titik yang lebih dekat ke area layanan posko."
+            ),
+        )
 
     # Cek apakah titik warga berada di dalam zona rawan banjir saat ini
     zona_warga = db.execute(
