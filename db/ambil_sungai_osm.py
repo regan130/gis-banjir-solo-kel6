@@ -23,8 +23,11 @@ SELATAN, BARAT, UTARA, TIMUR = -7.63, 110.78, -7.50, 110.93
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 QUERY = f"""
-[out:json][timeout:60];
-way["waterway"="river"]["name"~"Bengawan Solo",i]({SELATAN},{BARAT},{UTARA},{TIMUR});
+[out:json][timeout:90];
+relation["waterway"="river"]["name"~"Bengawan Solo",i];
+way(r)["waterway"="river"]({SELATAN},{BARAT},{UTARA},{TIMUR})->.dariRelasi;
+way["waterway"="river"]["name"~"Bengawan Solo",i]({SELATAN},{BARAT},{UTARA},{TIMUR})->.dariNama;
+(.dariRelasi; .dariNama;);
 out geom;
 """
 
