@@ -1,4 +1,4 @@
-# BPBD Kota Surakarta — WebGIS Peringatan & Evakuasi Banjir Solo Raya
+# BPBD Kota Surakarta — WebGIS Peringatan & Evakuasi Banjir Solo Raya.
 
 Aplikasi Full-Stack WebGIS operasional dua peran (**POV Warga** & **POV Command Center BPBD Kota Surakarta**) untuk tugas kuliah **Basis Data — Kelompok 6**, dibangun menggunakan **PostgreSQL 16 + PostGIS 3.4**, **FastAPI**, **Leaflet.js + Leaflet.draw**, dan **Chart.js**.
 
