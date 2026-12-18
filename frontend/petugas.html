@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Command Center — SIAGA Banjir Solo Raya (Prototipe Akademik)</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EEE3">
+  <link rel="icon" href="/static/images/lambang.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/vendor/geoman/leaflet-geoman.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/peta.css">
+  <link rel="stylesheet" href="/static/css/petugas.css">
+</head>
+<body class="petugas">
+
+  <!-- P01–P02 · Masuk petugas -->
+  <section id="login-screen" class="login" hidden>
+    <div id="login-map" class="login__map" aria-hidden="true"></div>
+    <div class="login__scrim"></div>
+    <form id="login-form" class="login-card" novalidate>
+      <img class="login-card__logo" src="/static/images/lambang.svg" alt="" width="36" height="36">
+      <span class="eyebrow eyebrow--accent">Akses petugas · simulasi</span>
+      <h1 class="title-lg login-card__title">Command Center BPBD</h1>
+      <label class="field-label" for="username">Nama pengguna</label>
+      <div class="input-wrap"><span data-icon="user"></span><input id="username" name="username" class="input" autocomplete="username" required></div>
+      <label class="field-label" for="password" style="margin-top:14px">Kata sandi</label>
+      <div class="input-wrap"><span data-icon="lock"></span><input id="password" name="password" type="password" class="input" autocomplete="current-password" required></div>
+      <p id="login-error" class="field-error" role="alert" hidden></p>
+      <button type="submit" class="btn btn--primary btn--block login-card__submit"><span>Masuk</span><span data-icon="arrow-right"></span></button>
+      <a class="login-card__back" href="/">Kembali ke peta warga</a>
+    </form>
+  </section>
+
+  <!-- Command Center -->
+  <div id="app" class="cc" hidden>
+    <nav class="rail" aria-label="Navigasi Command Center">
+      <img class="rail__logo" src="/static/images/lambang.svg" alt="SIAGA" width="32" height="32">
+      <div class="rail__nav">
+        <button type="button" class="rail__item" data-nav="dasbor"><span class="rail__icon" data-icon="grid"></span><span>Dasbor</span></button>
+        <button type="button" class="rail__item" data-nav="kelola"><span class="rail__icon" data-icon="pencil"></span><span>Kelola Data</span></button>
+        <button type="button" class="rail__item" data-nav="statistik"><span class="rail__icon" data-icon="chart"></span><span>Statistik</span></button>
+        <button type="button" class="rail__item" data-nav="peringatan"><span class="rail__icon" data-icon="radio"></span><span>Peringatan</span></button>
+      </div>
+      <div class="rail__bottom">
+        <button type="button" class="rail__mini" id="btn-query" title="5 query PostGIS" aria-label="Lihat 5 query PostGIS" data-icon="code"></button>
+        <button type="button" class="rail__mini" id="btn-theme" title="Ganti tema" aria-label="Ganti tema"></button>
+        <button type="button" class="rail__mini rail__mini--logout" id="btn-logout" title="Keluar" aria-label="Keluar" data-icon="logout"></button>
+      </div>
+    </nav>
+
+    <main class="cc-main">
+      <header class="cc-head">
+        <div>
+          <span class="eyebrow eyebrow--accent" id="head-eyebrow"></span>
+          <h1 class="title-xl" id="head-title"></h1>
+        </div>
+        <div class="cc-head__right">
+          <span class="clock-chip"><span class="clock-chip__dot"></span><span id="clock" class="num"></span></span>
+          <div id="head-actions" class="cc-head__actions"></div>
+        </div>
+      </header>
+      <div id="view" class="cc-view"></div>
+    </main>
+  </div>
+
+  <!-- Peta tunggal yang dipindah ke slot tiap tampilan -->
+  <div id="map-park" hidden><div id="cc-map" class="cc-map"></div></div>
+
+  <div class="narrow-note" id="narrow-note" hidden>
+    <p><b>Command Center dirancang untuk layar desktop.</b> Buka di laptop untuk tampilan terbaik.</p>
+    <button type="button" class="btn btn--soft btn--sm" id="btn-narrow-ok">Tetap buka</button>
+  </div>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/vendor/geoman/leaflet-geoman.min.js"></script>
+  <script src="/static/vendor/chartjs/chart.umd.min.js"></script>
+  <script src="/static/js/core.js"></script>
+  <script src="/static/js/peta.js"></script>
+  <script src="/static/js/petugas.js"></script>
+</body>
+</html>
