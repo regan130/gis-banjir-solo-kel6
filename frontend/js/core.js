@@ -16,7 +16,7 @@
   S.TINGKAT_COLOR = { RENDAH: "#E3B21C", SEDANG: "#E87A24", TINGGI: "#D92B2B", KRITIS: "#7F1D1D" };
   S.AMBANG = { WASPADA: 150, SIAGA: 200, AWAS: 250 };
   S.RADIUS_MIN = 500;
-  S.RADIUS_MAX = 5000;
+  S.RADIUS_MAX = 10000;
   S.WALK_M_PER_MIN = 80; // ±4,8 km/jam — perkiraan jalan kaki
   S.statusRank = (s) => Math.max(0, S.STATUS.indexOf(String(s || "").toUpperCase()));
 
