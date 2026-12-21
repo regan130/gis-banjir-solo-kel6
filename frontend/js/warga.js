@@ -25,7 +25,7 @@
   /* ------------------------------------------------------------------ */
   /* Komponen kecil                                                      */
   /* ------------------------------------------------------------------ */
-  const TICKS = [500, 1000, 2000, 3000, 4000, 5000];
+  const TICKS = [500, 2000, 4000, 6000, 8000, 10000];
   function radiusBlock(label = "Radius pencarian") {
     const ticks = TICKS.map((v) => {
       const pct = ((v - S.RADIUS_MIN) / (S.RADIUS_MAX - S.RADIUS_MIN)) * 100;
@@ -508,7 +508,7 @@
       if (p) { peta.map.flyTo([p.lat, p.lon], Math.max(peta.map.getZoom(), 15), { duration: 0.6 }); const m = peta.poskoMarkers.get(id); if (m) setTimeout(() => m.fire("click"), 650); }
     }
     else if (act === "perbesar") {
-      st.radius = Math.min(S.RADIUS_MAX, st.radius < 1000 ? 1000 : st.radius < 2000 ? 2000 : st.radius < 3000 ? 3000 : S.RADIUS_MAX);
+      st.radius = Math.min(S.RADIUS_MAX, st.radius < 1000 ? 1000 : st.radius < 2000 ? 2000 : st.radius < 5000 ? 5000 : S.RADIUS_MAX);
       drawRadius(); loadRadius(true);
     }
     else if (act === "tutup-sempadan") setView(st.prevView || "cari");
