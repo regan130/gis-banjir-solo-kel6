@@ -50,7 +50,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
 # Batas jangkauan layanan posko evakuasi (meter). Disamakan dengan batas maksimal slider radius.
-MAX_JARAK_EVAKUASI_M = 5000
+MAX_JARAK_EVAKUASI_M = 10000
 
 DEFAULT_TMA_BY_STATUS = {
     "NORMAL": 115,
