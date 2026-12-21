@@ -205,7 +205,6 @@
   $$(".rail__item").forEach((b) => b.addEventListener("click", () => { st.editing = null; navigate(b.dataset.nav); }));
   $("#btn-logout").addEventListener("click", logout);
   $("#btn-theme").addEventListener("click", () => S.theme.toggle());
-  $("#btn-query").addEventListener("click", openQueries);
   $("#btn-narrow-ok").addEventListener("click", () => { $("#narrow-note").hidden = true; sessionStorage.setItem("siaga_narrow_ok", "1"); });
   function renderThemeBtn() { const d = S.theme.current() === "dark"; $("#btn-theme").innerHTML = S.icon(d ? "sun" : "moon"); $("#btn-theme").title = d ? "Tema terang" : "Tema gelap"; }
   document.addEventListener("siaga:theme", () => { renderThemeBtn(); if (["dasbor", "statistik"].includes(st.view)) navigate(st.view, { replace: true }); });
@@ -1045,56 +1044,6 @@
       finally { done(); }
     });
   };
-
-  /* ------------------------------------------------------------------ */
-  /* Inspektor 5 query PostGIS                                           */
-  /* ------------------------------------------------------------------ */
-  const QUERIES = [
-    ["Query 1 · Sensor di dalam zona rawan", "ST_Intersects", "GET /api/analisis/sensor-dalam-zona",
-      `SELECT s.id_sensor, s.nama_sensor, s.status, z.nama_zona, z.tingkat
-FROM sensor s
-JOIN zona_rawan z ON ST_Intersects(s.lokasi, z.area);`],
-    ["Query 2 · Posko dalam radius titik", "ST_DWithin + ST_Distance", "GET /api/analisis/posko-radius?lat=&lon=&radius=",
-      `SELECT p.id_posko, p.nama_posko,
-       ROUND(ST_Distance(p.lokasi,
-             ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)::numeric, 2) AS jarak_meter
-FROM posko p
-WHERE ST_DWithin(p.lokasi,
-                 ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radius)
-ORDER BY jarak_meter;`],
-    ["Query 3 · Posko terdekat dari sensor AWAS", "<-> (KNN) + ST_Distance + ST_MakeLine", "GET /api/analisis/posko-terdekat-awas",
-      `SELECT s.nama_sensor, nearest.nama_posko,
-       ROUND(ST_Distance(s.lokasi, nearest.lokasi)::numeric, 2) AS jarak_meter,
-       ST_AsGeoJSON(ST_MakeLine(s.lokasi::geometry, nearest.lokasi::geometry)) AS garis
-FROM sensor s
-CROSS JOIN LATERAL (
-  SELECT p.nama_posko, p.lokasi FROM posko p
-  ORDER BY p.lokasi <-> s.lokasi
-  LIMIT 1
-) AS nearest
-WHERE s.status = 'AWAS';`],
-    ["Query 4 · Sempadan sungai 200 m", "ST_Buffer", "GET /api/analisis/sempadan-sungai?jarak=200",
-      `SELECT nama_sungai,
-       ROUND((ST_Area(ST_Buffer(alur, 200)) / 10000.0)::numeric, 2) AS luas_sempadan_ha,
-       ST_AsGeoJSON(ST_Buffer(alur, 200)::geometry) AS geometry
-FROM sungai
-WHERE jenis_sungai = 'UTAMA';`],
-    ["Query 5 · Luas tiap zona rawan (hektare)", "ST_Area", "GET /api/analisis/luas-zona-rawan",
-      `SELECT nama_zona, tingkat,
-       ROUND((ST_Area(area) / 10000.0)::numeric, 2) AS luas_ha
-FROM zona_rawan
-ORDER BY luas_ha DESC;`],
-  ];
-  function openQueries() {
-    const m = S.modal({
-      className: "modal--xl",
-      html: `<div style="position:relative"><button type="button" class="icon-btn icon-btn--flat icon-btn--sm modal__close" style="top:0;right:0" data-x aria-label="Tutup">${S.icon("x")}</button>
-        <span class="eyebrow eyebrow--accent">Inspektor</span><h2 class="modal__title" style="font-size:18px;margin-top:4px">5 query spasial PostGIS</h2>
-        <p class="modal__text">Semua kolom spasial bertipe GEOGRAPHY(…, 4326) sehingga jarak dan luas langsung dalam meter. Ringkasan dari backend/main.py.</p>
-        ${QUERIES.map(([t, fn, ep, sql]) => `<div class="sql-item"><h3>${S.esc(t)}</h3><p><b>${S.esc(fn)}</b> · <code>${S.esc(ep)}</code></p><pre>${S.esc(sql)}</pre></div>`).join("")}</div>`,
-    });
-    m.el.querySelector("[data-x]").addEventListener("click", () => m.close());
-  }
 
   /* ------------------------------------------------------------------ */
   /* Mulai                                                               */
