@@ -10,7 +10,7 @@ Desain antarmuka WebGIS peringatan dan evakuasi banjir BPBD Kota Surakarta, diek
 | `dark/desktop-petugas.svg` | Layar petugas desktop P01–P18 (1440 × 900) |
 | `dark/mobile-warga.svg` | Layar warga mobile M01–M08 (390 × 844) |
 | `light/…` | Tiga file yang sama dalam tema terang |
-| `komponen-siaga.svg` | Komponen: ikon, tombol, label status, banner, legenda, item posko, input |
+| `komponen-siaga.svg` | Komponen: ikon, tombol, label status, banner, legenda, item posko, input, peringatan zona rawan, surat pengantar |
 
 ## Daftar layar
 

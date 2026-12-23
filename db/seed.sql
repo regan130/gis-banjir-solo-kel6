@@ -3,7 +3,7 @@
 -- Kelompok 6 - Tugas Kuliah Basis Data (PostgreSQL 16 + PostGIS 3.4)
 -- File: db/seed.sql
 -- Deskripsi: Data awal realistis wilayah Solo Raya (~ -7.57, 110.82):
---   - 1 garis Sungai Bengawan Solo (~14,9 km)
+--   - 1 garis Sungai Bengawan Solo (~22,2 km)
 --   - 4 poligon Zona Rawan Banjir (ST_Buffer + warna bertingkat kustom)
 --   - 20 titik Sensor TMA (12 di dalam zona rawan, 8 di luar) + ketinggian cm
 --   - Riwayat ketinggian air 6 jam terakhir untuk grafik tren Chart.js
@@ -190,7 +190,7 @@ INSERT INTO sensor (nama_sensor, status, ketinggian_air_cm, waktu_update, lokasi
         -- --------------------------------------------------------------------
         INSERT INTO peringatan_dini (judul, pesan, tingkat_bahaya, wilayah_terdampak, is_active, created_at) VALUES
             (
-                'AWAS Luapan Bengawan Solo — Evakuasi Mandiri Bantaran Sungai',
+                'Status AWAS: Bengawan Solo meluap',
                 'Tinggi muka air di Bendung Semanggi mencapai 278 cm dan Jembatan Jurug 262 cm (Status AWAS). Warga di radius 350 m bantaran sungai diimbau segera menuju Posko Evakuasi terdekat dengan membawa dokumen penting.',
                 'AWAS',
                 'Kel. Semanggi, Mojo, Sangkrah, Kampung Sewu, Pucangsawit, & Jurug',
@@ -199,7 +199,7 @@ INSERT INTO sensor (nama_sensor, status, ketinggian_air_cm, waktu_update, lokasi
             ),
             (
                 'Peningkatan Debit Anak Sungai Kali Wingko & Kali Pepe',
-                'Curah hujan intensitas tinggi di hulu Wonogiri–Boyolali berpotensi meningkatkan genangan di kawasan Serengan dan Banjarsari. Pantau tinggi muka air secara berkala.',
+                'Curah hujan intensitas tinggi di hulu Wonogiri dan Boyolali berpotensi meningkatkan genangan di kawasan Serengan dan Banjarsari. Pantau tinggi muka air secara berkala.',
                 'SIAGA',
                 'Kec. Serengan, Kec. Pasar Kliwon, & Kec. Banjarsari',
                 FALSE,

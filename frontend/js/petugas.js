@@ -333,7 +333,7 @@
         <div class="kritis-card__delta" style="color:${col}">${delta}</div>
         <div class="kritis-card__sub">
           <span class="eyebrow">Posko terdekat</span>
-          <div class="kritis-card__posko">${S.esc(S.fmt.poskoName(k.nearest_posko_nama || "—"))}</div>
+          <div class="kritis-card__posko">${S.esc(S.fmt.poskoName(k.nearest_posko_nama || "Belum ada posko"))}</div>
           <div class="text-sm num">${k.nearest_jarak_meter ? S.fmt.meter(k.nearest_jarak_meter) : ""}</div>
         </div>
       </div>`;
@@ -532,7 +532,7 @@
           <div class="row-zona ${st.openZona === z.id_zona ? "is-open" : ""}">
             <div class="row-zona__main" data-zona-toggle="${z.id_zona}" tabindex="0">
               <span class="row-zona__bar" style="background:${S.esc(z.warna_hex || S.TINGKAT_COLOR[z.tingkat])}"></span>
-              <span style="min-width:0"><div class="row-zona__name">${S.esc(zonaShort(z.nama_zona))}</div><div class="row-zona__sub">${S.esc(z.nama_zona)}</div></span>
+              <span style="min-width:0"><div class="row-zona__name">${S.esc(zonaShort(z.nama_zona))}</div><div class="row-zona__sub">${S.esc(z.nama_zona.replace(/\s*—\s*/, ": "))}</div></span>
               ${chip(z.tingkat)}
               <span class="row-zona__ha num">${S.fmt.ha(z.luas_ha)}</span>
               <span class="row-zona__chev">${S.icon("chevron-right")}</span>
@@ -655,7 +655,7 @@
     else if (act === "simpan-sensor") {
       const status = ed.querySelector(".seg__btn.is-active")?.dataset.v;
       const cm = Number($("#ed-cm").value);
-      if (!Number.isFinite(cm) || cm < 0 || cm > 1000) { S.toast("Tinggi air harus 0–1000 cm.", "danger"); return; }
+      if (!Number.isFinite(cm) || cm < 0 || cm > 1000) { S.toast("Tinggi air harus 0 sampai 1.000 cm.", "danger"); return; }
       const before = peta.sensorById(id);
       const done = btnBusy(actEl, "Menyimpan…");
       try {
@@ -735,7 +735,7 @@
         </div>
         <form class="cc-card form-card" id="zona-form" novalidate>
           <div class="cc-card__title" style="margin:0">${editMode ? "Zona rawan" : "Zona rawan baru"}</div>
-          <div><label class="field-label" for="f-nama">Nama zona</label><input class="input" id="f-nama" maxlength="150" value="${S.esc(st.form.nama)}" placeholder="mis. Joyotakan – Kali Wingko" required></div>
+          <div><label class="field-label" for="f-nama">Nama zona</label><input class="input" id="f-nama" maxlength="150" value="${S.esc(st.form.nama)}" placeholder="mis. Joyotakan, Kali Wingko" required></div>
           <div><div class="field-label">Tingkat bahaya</div>
             <div class="tingkat-grid">${S.TINGKAT.map((t) => `<button type="button" class="tingkat-opt ${st.form.tingkat === t ? "is-active" : ""}" data-tingkat="${t}"><span class="tingkat-opt__dot" style="background:${S.TINGKAT_COLOR[t]}"></span>${t}</button>`).join("")}</div></div>
           <div><div class="range-head" style="margin-bottom:4px"><label class="field-label" for="f-opa" style="margin:0">Transparansi</label><span class="range-value num" id="f-opa-val" style="font-size:12px">${Math.round(st.form.opasitas * 100)}%</span></div>
@@ -945,10 +945,13 @@
       },
       plugins: [thresholdPlugin],
     });
-    const labels = (trends[0]?.riwayat || []).map((r) => S.fmt.jam(r.recorded_at));
+    // Satu sumbu waktu untuk semua sensor: jumlah catatan tiap sensor bisa berbeda setelah datanya diubah
+    const waktu = [...new Set(trends.flatMap((t) => t.riwayat.map((r) => r.recorded_at)))].sort((a, b) => new Date(a) - new Date(b));
+    const labels = waktu.map((w) => S.fmt.jam(w));
+    const seri = (t) => { const cm = new Map(t.riwayat.map((r) => [r.recorded_at, r.ketinggian_air_cm])); return waktu.map((w) => cm.get(w) ?? null); };
     st.charts.tren = new Chart($("#ch-tren"), {
       type: "line",
-      data: { labels, datasets: trends.map((t, i) => ({ label: S.fmt.sensorName(t.s.nama_sensor), data: t.riwayat.map((r) => r.ketinggian_air_cm), borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 1.8, tension: 0, pointRadius: 3, pointBackgroundColor: css("--card"), pointBorderColor: COLORS[i], pointBorderWidth: 1.5 })) },
+      data: { labels, datasets: trends.map((t, i) => ({ label: S.fmt.sensorName(t.s.nama_sensor), data: seri(t), spanGaps: true, borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 1.8, tension: 0, pointRadius: 3, pointBackgroundColor: css("--card"), pointBorderColor: COLORS[i], pointBorderWidth: 1.5 })) },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false }, scales: { x: { grid: { display: false } }, y: { grid: { color: c.grid }, border: { display: false } } }, plugins: { legend: { display: false } } },
     });
   };

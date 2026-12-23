@@ -79,10 +79,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="BPBD Kota Surakarta — WebGIS Peringatan & Evakuasi Banjir Solo Raya",
+    title="SIAGA Banjir Solo Raya: WebGIS Peringatan & Evakuasi Banjir",
     description=(
-        "Sistem Operasional WebGIS Dua Peran (POV Warga & Command Center BPBD Kota Surakarta) "
-        "berbasis FastAPI + PostgreSQL 16 + PostGIS 3.4 (GEOGRAPHY SRID 4326)."
+        "API untuk halaman warga dan Command Center petugas. Prototipe akademik dengan data simulasi, "
+        "bukan layanan resmi BPBD. FastAPI, PostgreSQL 16, PostGIS 3.4 (GEOGRAPHY SRID 4326)."
     ),
     version="2.0.0",
     lifespan=lifespan,
@@ -1081,10 +1081,14 @@ def get_sensor_trend_stats(
             text(
                 """
                 SELECT ketinggian_air_cm, status, recorded_at
-                FROM riwayat_sensor
-                WHERE id_sensor = :id_sensor
-                ORDER BY recorded_at ASC
-                LIMIT 24;
+                FROM (
+                    SELECT id_riwayat, ketinggian_air_cm, status, recorded_at
+                    FROM riwayat_sensor
+                    WHERE id_sensor = :id_sensor
+                    ORDER BY recorded_at DESC, id_riwayat DESC
+                    LIMIT 24
+                ) AS terbaru
+                ORDER BY recorded_at ASC, id_riwayat ASC;
                 """
             ),
             {"id_sensor": selected_id},
@@ -1155,7 +1159,7 @@ def get_posko_evacuation_stats(db: Session = Depends(get_db)):
 # ============================================================================
 # BPBD ADMIN CRUD: ZONA RAWAN BANJIR (POLIGON LEAFLET.DRAW / BUFFER + WARNA)
 # ============================================================================
-@app.post("/api/admin/zona-rawan", status_code=201, tags=["Admin BPBD — Spasial"])
+@app.post("/api/admin/zona-rawan", status_code=201, tags=["Admin BPBD (Spasial)"])
 def create_zona_rawan(
     payload: ZonaRawanCreateRequest,
     officer: Dict = Depends(require_bpbd_admin),
@@ -1245,7 +1249,7 @@ def create_zona_rawan(
     else:
         raise HTTPException(
             status_code=400,
-            detail="Harus menyertakan geometri Poligon (Leaflet.draw) atau koordinat buffer (lat, lon, radius).",
+            detail="Sertakan geometri poligon atau koordinat buffer (buffer_lat, buffer_lon, buffer_radius_m).",
         )
 
     if not row:
@@ -1263,7 +1267,7 @@ def create_zona_rawan(
     }
 
 
-@app.put("/api/admin/zona-rawan/{id_zona}", tags=["Admin BPBD — Spasial"])
+@app.put("/api/admin/zona-rawan/{id_zona}", tags=["Admin BPBD (Spasial)"])
 def update_zona_rawan(
     id_zona: int,
     payload: ZonaRawanEditRequest,
@@ -1348,7 +1352,7 @@ def update_zona_rawan(
     }
 
 
-@app.delete("/api/admin/zona-rawan/{id_zona}", tags=["Admin BPBD — Spasial"])
+@app.delete("/api/admin/zona-rawan/{id_zona}", tags=["Admin BPBD (Spasial)"])
 def delete_zona_rawan(
     id_zona: int,
     officer: Dict = Depends(require_bpbd_admin),
@@ -1367,7 +1371,7 @@ def delete_zona_rawan(
 # ============================================================================
 # BPBD ADMIN CRUD: POSKO EVAKUASI
 # ============================================================================
-@app.post("/api/admin/posko", status_code=201, tags=["Admin BPBD — Spasial"])
+@app.post("/api/admin/posko", status_code=201, tags=["Admin BPBD (Spasial)"])
 def create_posko(
     payload: PoskoCreateRequest,
     officer: Dict = Depends(require_bpbd_admin),
@@ -1408,7 +1412,7 @@ def create_posko(
     }
 
 
-@app.put("/api/admin/posko/{id_posko}", tags=["Admin BPBD — Spasial"])
+@app.put("/api/admin/posko/{id_posko}", tags=["Admin BPBD (Spasial)"])
 def update_posko(
     id_posko: int,
     payload: PoskoEditRequest,
@@ -1483,7 +1487,7 @@ def update_posko(
     }
 
 
-@app.delete("/api/admin/posko/{id_posko}", tags=["Admin BPBD — Spasial"])
+@app.delete("/api/admin/posko/{id_posko}", tags=["Admin BPBD (Spasial)"])
 def delete_posko(
     id_posko: int,
     officer: Dict = Depends(require_bpbd_admin),
@@ -1502,7 +1506,7 @@ def delete_posko(
 # ============================================================================
 # BPBD ADMIN CRUD: SENSOR TINGGI MUKA AIR (TMA)
 # ============================================================================
-@app.post("/api/admin/sensor", status_code=201, tags=["Admin BPBD — Spasial"])
+@app.post("/api/admin/sensor", status_code=201, tags=["Admin BPBD (Spasial)"])
 def create_sensor(
     payload: SensorCreateRequest,
     officer: Dict = Depends(require_bpbd_admin),
@@ -1698,7 +1702,7 @@ def _update_sensor_status_handler(
 @app.patch(
     "/api/sensor/{id_sensor}/status",
     response_model=SensorUpdateResponse,
-    tags=["Admin BPBD — Spasial"],
+    tags=["Admin BPBD (Spasial)"],
 )
 def patch_sensor_status(
     id_sensor: int,
@@ -1712,7 +1716,7 @@ def patch_sensor_status(
 @app.put(
     "/api/sensor/{id_sensor}/status",
     response_model=SensorUpdateResponse,
-    tags=["Admin BPBD — Spasial"],
+    tags=["Admin BPBD (Spasial)"],
 )
 def put_sensor_status(
     id_sensor: int,
@@ -1723,7 +1727,7 @@ def put_sensor_status(
     return _update_sensor_status_handler(id_sensor, payload, db)
 
 
-@app.put("/api/admin/sensor/{id_sensor}", tags=["Admin BPBD — Spasial"])
+@app.put("/api/admin/sensor/{id_sensor}", tags=["Admin BPBD (Spasial)"])
 def edit_sensor_full(
     id_sensor: int,
     payload: SensorEditRequest,
@@ -1812,7 +1816,7 @@ def edit_sensor_full(
     }
 
 
-@app.delete("/api/admin/sensor/{id_sensor}", tags=["Admin BPBD — Spasial"])
+@app.delete("/api/admin/sensor/{id_sensor}", tags=["Admin BPBD (Spasial)"])
 def delete_sensor(
     id_sensor: int,
     officer: Dict = Depends(require_bpbd_admin),
@@ -1828,7 +1832,7 @@ def delete_sensor(
     return {"status": "ok", "deleted_id": id_sensor}
 
 
-@app.post("/api/sensor/reset-demo", tags=["Admin BPBD — Spasial"])
+@app.post("/api/sensor/reset-demo", tags=["Admin BPBD (Spasial)"])
 def reset_demo_sensor_status(
     officer: Dict = Depends(require_bpbd_admin),
     db: Session = Depends(get_db),
@@ -1857,6 +1861,18 @@ def reset_demo_sensor_status(
         "Sensor Kali Samin Hulu": ("NORMAL", 108),
     }
     for nama, (st, tma) in defaults.items():
+        # Catat di riwayat hanya bila nilainya berubah, agar grafik tren berakhir di tinggi air saat ini
+        db.execute(
+            text(
+                """
+                INSERT INTO riwayat_sensor (id_sensor, ketinggian_air_cm, status, recorded_at)
+                SELECT id_sensor, :tma, :status, NOW()
+                FROM sensor
+                WHERE nama_sensor = :nama AND (ketinggian_air_cm, status) IS DISTINCT FROM (:tma, :status)
+                """
+            ),
+            {"status": st, "tma": tma, "nama": nama},
+        )
         db.execute(
             text(
                 """

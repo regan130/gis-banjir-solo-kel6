@@ -249,7 +249,7 @@
           <div class="warn-modal__label">Wilayah terdampak</div>
           <div class="area-chips">${wilayahChips(w.wilayah_terdampak).map((a) => `<span class="area-chip">${S.icon("pin")}${S.esc(a)}</span>`).join("")}</div>
           <button type="button" class="btn btn--primary btn--lg btn--block" data-act="go">${btnArrow("Evakuasi Sekarang")}</button>
-          <p class="warn-modal__note">Peringatan simulasi untuk tugas kuliah — bukan peringatan resmi BPBD.</p>
+          <p class="warn-modal__note">Peringatan simulasi untuk tugas kuliah, bukan peringatan resmi BPBD.</p>
         </div>`,
     });
     m.el.querySelector('[data-act="x"]').addEventListener("click", () => m.close());

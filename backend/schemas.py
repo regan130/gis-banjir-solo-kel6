@@ -92,7 +92,7 @@ class ZonaRawanCreateRequest(BaseModel):
     tingkat: ZonaTingkat = ZonaTingkat.SEDANG
     warna_hex: str = Field("#E87A24", pattern=r"^#[0-9A-Fa-f]{6}$")
     opasitas: float = Field(0.35, ge=0.05, le=0.95)
-    # Mode 1: GeoJSON Polygon dari Leaflet.draw
+    # Mode 1: GeoJSON Polygon dari peta (Leaflet-Geoman)
     geometry: Optional[Dict[str, Any]] = None
     # Mode 2: Buffer titik (ST_Buffer)
     buffer_lat: Optional[float] = Field(None, ge=-90, le=90)
