@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SensorStatus(str, Enum):
@@ -125,6 +125,28 @@ class PeringatanUpdateRequest(BaseModel):
     tingkat_bahaya: Optional[PeringatanTingkat] = None
     wilayah_terdampak: Optional[str] = Field(None, min_length=2, max_length=220)
     is_active: Optional[bool] = None
+
+
+# ============================================================================
+# SURAT PENGANTAR (MENU LAPORAN) SCHEMAS
+# ============================================================================
+class BagianLaporan(str, Enum):
+    SENSOR = "sensor"
+    POSKO_TERDEKAT = "posko_terdekat"
+    ZONA = "zona"
+    KETERISIAN = "keterisian"
+    PERINGATAN = "peringatan"
+
+
+class SuratPengantarRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    nomor_surat: str = Field(..., min_length=3, max_length=60)
+    tujuan: str = Field(..., min_length=3, max_length=120)
+    tujuan_tempat: str = Field("Tempat", min_length=2, max_length=60)
+    penandatangan: str = Field(..., min_length=3, max_length=80)
+    jumlah_salinan: int = Field(1, ge=1, le=20)
+    isi_laporan: List[BagianLaporan] = Field(..., min_length=1)
 
 
 # ============================================================================

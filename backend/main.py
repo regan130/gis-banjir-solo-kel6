@@ -39,6 +39,7 @@ from backend.schemas import (
     ZonaRawanCreateRequest,
     ZonaRawanEditRequest,
 )
+from backend.surat import router as surat_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -94,6 +95,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(surat_router)
 
 
 # ============================================================================

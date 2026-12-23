@@ -107,3 +107,28 @@ CREATE TABLE IF NOT EXISTS jembatan (
 
 CREATE INDEX IF NOT EXISTS idx_jembatan_lokasi
     ON jembatan USING GIST (lokasi);
+
+-- 9. Tabel Surat Pengantar (arsip menu Laporan di Command Center)
+--    data_laporan menyimpan potret laporan saat surat terbit, sehingga cetak ulang tidak
+--    berubah walaupun data sensor, posko, zona, dan peringatan sudah diperbarui.
+CREATE TABLE IF NOT EXISTS surat_pengantar (
+    id_surat           SERIAL PRIMARY KEY,
+    nomor_surat        VARCHAR(60)  NOT NULL UNIQUE,
+    tujuan             VARCHAR(120) NOT NULL,
+    tujuan_tempat      VARCHAR(60)  NOT NULL DEFAULT 'Tempat',
+    penandatangan      VARCHAR(80)  NOT NULL,
+    jumlah_salinan     INT          NOT NULL DEFAULT 1
+                       CONSTRAINT surat_salinan_check CHECK (jumlah_salinan BETWEEN 1 AND 20),
+    isi_laporan        TEXT[]       NOT NULL
+                       CONSTRAINT surat_isi_check CHECK (
+                           CARDINALITY(isi_laporan) > 0 AND isi_laporan <@
+                           ARRAY['sensor', 'posko_terdekat', 'zona', 'keterisian', 'peringatan']
+                       ),
+    data_per           TIMESTAMP WITH TIME ZONE NOT NULL,
+    data_laporan       JSONB        NOT NULL,
+    dibuat_oleh        VARCHAR(80)  NOT NULL,
+    dibuat_pada        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_surat_dibuat
+    ON surat_pengantar (dibuat_pada DESC);

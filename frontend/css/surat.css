@@ -1,0 +1,60 @@
+/* =========================================================================
+   Kertas surat pengantar A4: pratinjau di menu Laporan dan hasil cetak.
+   Selalu putih di kedua tema karena menggambarkan kertas. Huruf setara Arial
+   agar terbaca sebagai surat dinas; ukuran memakai pt, sama dengan PDF.
+   ========================================================================= */
+.srt-hal {
+  position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #fff; color: #000;
+  font-family: Arial, "Liberation Sans", Arimo, Helvetica, sans-serif; font-size: 9pt; line-height: 12.5pt;
+}
+.srt-hal p, .srt-hal h2, .srt-hal h3 { margin: 0; }
+.srt-isi { position: absolute; inset: 40pt 50pt 54pt; overflow: hidden; }
+.srt-kaki { position: absolute; left: 50pt; right: 50pt; bottom: 26pt; display: flex; justify-content: space-between; padding-top: 4pt; border-top: .5pt solid #999; font-size: 7pt; color: #555; }
+
+.srt-kop { position: relative; display: grid; align-items: center; min-height: 68pt; padding: 0 66pt 8pt; border-bottom: 1.8pt solid #000; margin-bottom: 20pt; text-align: center; font-size: 12pt; line-height: 16pt; }
+.srt-kop::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4pt; border-bottom: .6pt solid #000; }
+.srt-kop img { position: absolute; left: 0; top: 0; width: 60pt; height: 60pt; }
+.srt-kop .srt-kop__nama { font-size: 13.5pt; line-height: 18pt; font-weight: 700; white-space: nowrap; }
+.srt-kop .srt-kop__unit { font-size: 9.5pt; line-height: 13pt; }
+.srt-alamat { display: flex; justify-content: space-between; gap: 24pt; margin-bottom: 22pt; }
+.srt-alamat > p { white-space: nowrap; }
+.srt-judul { font-size: 13pt; line-height: 17pt; font-weight: 700; text-align: center; }
+.srt-tengah { text-align: center; }
+.srt-naskah { margin-top: 12pt; }
+.srt-sub { font-size: 9.5pt; line-height: 12.5pt; font-weight: 700; }
+.srt-hal .srt-sub { margin: 11pt 0 5pt; }
+.srt-naskah + .srt-sub { margin-top: 17pt; }
+.srt-hal .srt-penutup { margin: 14pt 0 30pt; }
+.srt-ttd { display: grid; grid-template-columns: 54% 46%; }
+.srt-hal .srt-ttd__nama { margin-top: 52pt; }
+.srt-ket, .srt-catatan { font-size: 8pt; line-height: 11pt; color: #555; }
+.srt-hal .srt-ket { margin-bottom: 8pt; }
+.srt-hal .srt-catatan { margin-top: 3pt; }
+
+.srt-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.srt-tbl th, .srt-tbl td { border: .6pt solid #000; padding: 3pt 7pt 3.4pt; vertical-align: top; overflow-wrap: anywhere; font-weight: 400; }
+.srt-tbl th { background: #F3EEE3; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.srt-tbl tfoot td { font-weight: 700; }
+.srt-tbl--lega th, .srt-tbl--lega td { padding: 5pt 7pt 5.4pt; }
+.srt-tbl .rata-kiri { text-align: left; }
+.srt-tbl .rata-tengah { text-align: center; }
+.srt-tbl .rata-kanan { text-align: right; }
+.srt-tbl [class*="status-"] { font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.srt-tbl .status-kritis { color: #7F1D1D; }
+.srt-tbl .status-awas { color: #B42222; }
+.srt-tbl .status-siaga { color: #B4570F; }
+.srt-tbl .status-waspada { color: #8A6A00; }
+
+.srt-bengkel { position: absolute; left: -9999px; top: 0; visibility: hidden; }
+.srt-cetak { display: none; }
+
+@media print {
+  body.is-cetak { background: #fff; min-height: 0; }
+  body.is-cetak > *:not(.srt-cetak) { display: none !important; }
+  body.is-cetak > .srt-cetak { display: block; }
+  .srt-cetak .srt-hal { break-after: page; break-inside: avoid; height: 296.9mm; }
+  .srt-cetak .srt-hal:last-child { break-after: auto; }
+}
+/* Kertas A4 tanpa tepi hanya untuk surat, tidak untuk mencetak halaman lain. */
+@page surat { size: A4 portrait; margin: 0; }
+.srt-cetak .srt-hal { page: surat; }

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Text,
     func,
 )
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from backend.database import Base
 
@@ -113,6 +114,30 @@ class PeringatanDini(Base):
     wilayah_terdampak = Column(String(220), nullable=False)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class SuratPengantar(Base):
+    __tablename__ = "surat_pengantar"
+    __table_args__ = (
+        CheckConstraint("jumlah_salinan BETWEEN 1 AND 20", name="surat_salinan_check"),
+        CheckConstraint(
+            "CARDINALITY(isi_laporan) > 0 AND isi_laporan <@ "
+            "ARRAY['sensor', 'posko_terdekat', 'zona', 'keterisian', 'peringatan']",
+            name="surat_isi_check",
+        ),
+    )
+
+    id_surat = Column(Integer, primary_key=True, index=True)
+    nomor_surat = Column(String(60), nullable=False, unique=True)
+    tujuan = Column(String(120), nullable=False)
+    tujuan_tempat = Column(String(60), nullable=False, default="Tempat")
+    penandatangan = Column(String(80), nullable=False)
+    jumlah_salinan = Column(Integer, nullable=False, default=1)
+    isi_laporan = Column(ARRAY(Text), nullable=False)
+    data_per = Column(DateTime(timezone=True), nullable=False)
+    data_laporan = Column(JSONB, nullable=False)  # potret laporan saat surat terbit
+    dibuat_oleh = Column(String(80), nullable=False)
+    dibuat_pada = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class Jembatan(Base):

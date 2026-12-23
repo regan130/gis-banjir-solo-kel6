@@ -2,7 +2,8 @@
    Command Center petugas
    P01 masuk · P02 gagal masuk · P03 dasbor · P04 sensor AWAS & posko terdekat ·
    P05 analisis zona · P06 konfirmasi keluar · P07–P09 kelola sensor/posko/zona ·
-   P10 tambah zona · P11 hapus zona · P12 statistik · P13–P15 peringatan dini
+   P10 tambah zona · P11 hapus zona · P12 statistik · P13–P15 peringatan dini ·
+   P16–P18 laporan (surat pengantar)
    ========================================================================= */
 (function () {
   "use strict";
@@ -168,7 +169,7 @@
   /* ------------------------------------------------------------------ */
   /* Navigasi                                                            */
   /* ------------------------------------------------------------------ */
-  const RAIL_OF = { dasbor: "dasbor", awas: "dasbor", zona: "dasbor", kelola: "kelola", "tambah-zona": "kelola", "ubah-zona": "kelola", "tambah-posko": "kelola", "tambah-sensor": "kelola", statistik: "statistik", peringatan: "peringatan" };
+  const RAIL_OF = { dasbor: "dasbor", awas: "dasbor", zona: "dasbor", kelola: "kelola", "tambah-zona": "kelola", "ubah-zona": "kelola", "tambah-posko": "kelola", "tambah-sensor": "kelola", statistik: "statistik", peringatan: "peringatan", laporan: "laporan" };
   const viewFromHash = () => { const h = location.hash.replace("#", ""); return RAIL_OF[h] && !h.startsWith("ubah") ? h : null; };
 
   function leaveView() {
@@ -1043,6 +1044,166 @@
       } catch (ex) { S.toast(ex.message, "danger"); }
       finally { done(); }
     });
+  };
+
+  /* ---------- P16–P18 Laporan: surat pengantar ---------- */
+  const ISI_LAPORAN = [["sensor", "Tinggi air sensor"], ["posko_terdekat", "Posko terdekat"], ["zona", "Zona rawan"], ["keterisian", "Keterisian posko"], ["peringatan", "Peringatan aktif"]];
+  const SALINAN_MAKS = 20;
+
+  VIEWS.laporan = async (v) => {
+    setHead("Laporan", "Cetak Surat Pengantar");
+    const [draf, arsip] = await Promise.all([S.api("/api/surat-pengantar/draf", { auth: true }), S.api("/api/surat-pengantar", { auth: true })]);
+    if (st.view !== "laporan") return;
+    const pilihan = (nilai, teks) => `<option value="${S.esc(nilai)}">${S.esc(teks)}</option>`;
+    v.innerHTML = `
+      <div class="grid grid--laporan">
+        <form class="cc-card srt-form" id="srt-form" novalidate>
+          <div class="cc-card__title" style="margin:0">Data surat</div>
+          <fieldset class="srt-form__isi" id="srt-isian">
+            <div><label class="field-label" for="srt-nomor">Nomor surat</label><div class="input-wrap">${S.icon("file")}<input class="input input--field" id="srt-nomor" maxlength="60" autocomplete="off"></div></div>
+            <div><label class="field-label" for="srt-tujuan">Tujuan</label><div class="input-wrap input-wrap--pilih">${S.icon("mail")}<select class="input input--field" id="srt-tujuan">${draf.pilihan_tujuan.map((t, i) => pilihan(i, t.tujuan)).join("")}<option value="lain">Tujuan lain</option></select>${S.icon("chevron-down")}</div>
+              <div class="form-grid-2 srt-lain" id="srt-lain" hidden><input class="input input--field" id="srt-tujuan-lain" maxlength="120" placeholder="Nama jabatan atau instansi" aria-label="Tujuan lain"><input class="input input--field" id="srt-tempat-lain" maxlength="60" placeholder="Kota" aria-label="Kota tujuan"></div></div>
+          </fieldset>
+          <div><label class="field-label" for="srt-data">Data per</label><div class="input-wrap input-wrap--pilih">${S.icon("clock")}<select class="input input--field" id="srt-data"></select>${S.icon("chevron-down")}</div></div>
+          <fieldset class="srt-form__isi" id="srt-isian-2">
+            <div><label class="field-label" for="srt-ttd">Penandatangan</label><div class="input-wrap input-wrap--pilih">${S.icon("user")}<select class="input input--field" id="srt-ttd">${draf.pilihan_penandatangan.map((p) => pilihan(p, p)).join("")}</select>${S.icon("chevron-down")}</div></div>
+            <div><div class="field-label" id="srt-salinan-label">Jumlah salinan</div><div class="srt-stepper" role="group" aria-labelledby="srt-salinan-label"><output class="num" id="srt-salinan" aria-live="polite"></output><button type="button" data-langkah="-1" aria-label="Kurangi salinan">${S.icon("minus")}</button><button type="button" data-langkah="1" aria-label="Tambah salinan">${S.icon("plus")}</button></div></div>
+            <div><div class="field-label">Isi laporan</div><div class="srt-centang">${ISI_LAPORAN.map(([k, t]) => `<label><input type="checkbox" value="${k}"><span class="srt-kotak">${S.icon("check")}</span><span>${t}</span><span class="srt-centang__ket num" data-ket="${k}"></span></label>`).join("")}</div></div>
+          </fieldset>
+          <p class="field-error" id="srt-error" role="alert" style="margin:0" hidden></p>
+          <div class="srt-aksi"><button type="button" class="btn btn--soft" id="srt-unduh"><span>Unduh PDF</span>${S.icon("download")}</button><button type="submit" class="btn btn--primary"><span>Cetak Surat</span>${S.icon("printer")}</button></div>
+        </form>
+        <div class="cc-card srt-pratinjau">
+          <div class="cc-card__title"><span>Pratinjau cetak</span><span class="srt-pratinjau__ket num" id="srt-ket"></span></div>
+          <div class="srt-meja"><div class="srt-daftar" id="srt-daftar"></div><div class="srt-panggung" id="srt-panggung"></div></div>
+        </div>
+      </div>`;
+
+    const form = $("#srt-form"), panggung = $("#srt-panggung");
+    let terbit = null;      // surat yang sudah masuk arsip; isiannya terkunci
+    let kertas = [];        // elemen halaman A4 dari dokumen terakhir
+    let aktif = 0, salinan = 2, permintaan = null;
+
+    const lain = () => $("#srt-tujuan").value === "lain";
+    const isian = () => {
+      const t = lain() ? { tujuan: $("#srt-tujuan-lain").value.trim(), tempat: $("#srt-tempat-lain").value.trim() || "Tempat" } : draf.pilihan_tujuan[+$("#srt-tujuan").value];
+      return { nomor_surat: $("#srt-nomor").value.trim(), tujuan: t.tujuan, tujuan_tempat: t.tempat, penandatangan: $("#srt-ttd").value, jumlah_salinan: salinan, isi_laporan: $$(".srt-centang input:checked", v).map((x) => x.value) };
+    };
+    const kurang = (b) => [b.nomor_surat.length < 3 && "nomor surat", b.tujuan.length < 3 && "tujuan", b.tujuan_tempat.length < 2 && "kota tujuan", !b.isi_laporan.length && "minimal satu isi laporan"].filter(Boolean);
+    const galat = (teks) => { $("#srt-error").textContent = teks || ""; $("#srt-error").hidden = !teks; };
+    const labelWaktu = (iso) => `${new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}, ${S.fmt.jam(iso).replace(":", ".")} WIB`;
+
+    function isiPilihanData() {
+      $("#srt-data").innerHTML = `<option value="kini">${terbit ? "Data terkini (surat baru)" : S.esc(labelWaktu(draf.data_per))}</option>
+        ${arsip.items.length ? `<optgroup label="Arsip surat">${arsip.items.map((a) => pilihan(a.id_surat, `${labelWaktu(a.data_per)} · ${a.nomor_surat}`)).join("")}</optgroup>` : ""}`;
+      $("#srt-data").value = terbit ? String(terbit.id_surat) : "kini";
+    }
+    function gambarSalinan() {
+      $("#srt-salinan").textContent = `${salinan} rangkap`;
+      $$("[data-langkah]", v).forEach((b) => { const n = salinan + +b.dataset.langkah; b.disabled = n < 1 || n > SALINAN_MAKS; });
+    }
+    function tampilHalaman(i) {
+      aktif = Math.min(i, kertas.length - 1);
+      panggung.replaceChildren(kertas[aktif]);
+      $("#srt-ket").textContent = `Halaman ${aktif + 1} dari ${kertas.length}, kertas A4`;
+      $$("#srt-daftar button").forEach((b, n) => { b.classList.toggle("is-active", n === aktif); if (n === aktif) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    }
+    /* Satu lembar A4 (794 × 1123 px) selalu utuh di dalam panggung. */
+    new ResizeObserver(() => panggung.style.setProperty("--skala", Math.max(0.2, Math.min(panggung.clientWidth / 794, panggung.clientHeight / 1123)).toFixed(4))).observe(panggung);
+    function tampilDokumen({ dokumen, ringkasan_isi }) {
+      kertas = S.surat.halaman(dokumen);
+      $("#srt-daftar").replaceChildren(...kertas.map((h, i) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.dataset.hal = i;
+        b.innerHTML = `<span class="srt-mini" aria-hidden="true"></span><span>${i === 0 ? "Surat pengantar" : kertas.length > 2 ? `Laporan situasi ${i}` : "Laporan situasi"}</span>`;
+        b.firstElementChild.appendChild(h.cloneNode(true));
+        return b;
+      }));
+      Object.entries(ringkasan_isi).forEach(([k, t]) => { $(`[data-ket="${k}"]`, v).textContent = t; });
+      tampilHalaman(aktif);
+    }
+    async function pratinjau() {
+      const b = isian();
+      if (terbit || kurang(b).length) return;
+      if (permintaan) permintaan.abort();
+      permintaan = new AbortController();
+      try { tampilDokumen(await S.api("/api/surat-pengantar/pratinjau", { method: "POST", auth: true, body: b, signal: permintaan.signal })); }
+      catch (e) { if (e.name !== "AbortError" && form.isConnected) galat(e.message); }
+    }
+    const pratinjauNanti = S.debounce(() => { if (form.isConnected) pratinjau(); }, 250);
+
+    function kepala() {
+      setHead("Laporan", "Cetak Surat Pengantar", terbit ? `<button type="button" class="btn btn--soft btn--sm" data-go="laporan"><span>Surat Baru</span>${S.icon("plus")}</button>` : "");
+    }
+    /** Tampilkan surat dari arsip: isian terkunci sesuai saat surat terbit. */
+    function bukaArsip(surat) {
+      if (permintaan) permintaan.abort();
+      terbit = surat;
+      const i = draf.pilihan_tujuan.findIndex((t) => t.tujuan === surat.tujuan && t.tempat === surat.tujuan_tempat);
+      $("#srt-nomor").value = surat.nomor_surat;
+      $("#srt-tujuan").value = i < 0 ? "lain" : String(i);
+      $("#srt-lain").hidden = i >= 0;
+      $("#srt-tujuan-lain").value = surat.tujuan; $("#srt-tempat-lain").value = surat.tujuan_tempat;
+      if (!draf.pilihan_penandatangan.includes(surat.penandatangan)) $("#srt-ttd").insertAdjacentHTML("beforeend", pilihan(surat.penandatangan, surat.penandatangan));
+      $("#srt-ttd").value = surat.penandatangan;
+      salinan = surat.jumlah_salinan;
+      $$(".srt-centang input", v).forEach((x) => { x.checked = surat.isi_laporan.includes(x.value); });
+      gambarSalinan();
+      ["#srt-isian", "#srt-isian-2"].forEach((s) => { $(s).disabled = true; });
+      galat(""); isiPilihanData(); kepala(); tampilDokumen(surat);
+    }
+    /** Simpan ke arsip sekali saja; tombol berikutnya memakai surat yang sama. */
+    async function terbitkan() {
+      if (terbit) return true;
+      const b = isian(), k = kurang(b);
+      if (k.length) { galat(`Lengkapi: ${k.join(", ")}.`); return false; }
+      const surat = await S.api("/api/surat-pengantar", { method: "POST", auth: true, body: b });
+      if (!form.isConnected) return false;
+      arsip.items.unshift(surat);
+      bukaArsip(surat);
+      return true;
+    }
+    async function jalankan(tombol, label, aksi) {
+      const semua = $$(".srt-aksi .btn", v), selesai = btnBusy(tombol, label);
+      semua.forEach((x) => { x.disabled = true; });
+      try { if (await terbitkan()) await aksi(); }
+      catch (e) { if (form.isConnected) galat(e.message); else S.toast(e.message, "danger"); }
+      finally { selesai(); semua.forEach((x) => { x.disabled = false; }); }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      jalankan($("[type=submit]", form), "Menyiapkan…", async () => {
+        await S.surat.cetak(kertas, salinan);
+        S.toast(`Surat tersimpan di arsip. ${salinan} rangkap, ${salinan * kertas.length} halaman.`, "success", 4200);
+      });
+    });
+    $("#srt-unduh").addEventListener("click", (e) => jalankan(e.currentTarget, "Menyiapkan…", async () => {
+      const nama = await S.unduh(`/api/surat-pengantar/${terbit.id_surat}/pdf`);
+      S.toast(`Surat tersimpan di arsip dan diunduh sebagai ${nama}.`, "success", 4200);
+    }));
+    form.addEventListener("input", (e) => {
+      if (e.target.id === "srt-data") return;
+      if (e.target.id === "srt-tujuan") { $("#srt-lain").hidden = !lain(); if (lain()) $("#srt-tujuan-lain").focus(); }
+      const k = kurang(isian());
+      if (!k.length || !$("#srt-error").hidden || e.target.type === "checkbox") galat(k.length ? `Lengkapi: ${k.join(", ")}.` : "");
+      pratinjauNanti();
+    });
+    $("#srt-data").addEventListener("change", async (e) => {
+      if (e.target.value === "kini") { navigate("laporan", { replace: true }); return; }
+      try { const surat = await S.api(`/api/surat-pengantar/${e.target.value}`, { auth: true }); if (form.isConnected) bukaArsip(surat); }
+      catch (ex) { if (form.isConnected) { galat(ex.message); isiPilihanData(); } }
+    });
+    v.querySelector(".srt-stepper").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-langkah]"); if (!b) return;
+      salinan += +b.dataset.langkah; gambarSalinan(); pratinjauNanti();
+    });
+    $("#srt-daftar").addEventListener("click", (e) => { const b = e.target.closest("[data-hal]"); if (b) tampilHalaman(+b.dataset.hal); });
+
+    $("#srt-nomor").value = draf.nomor_surat;
+    $$(".srt-centang input", v).forEach((x) => { x.checked = true; });
+    kepala(); isiPilihanData(); gambarSalinan();
+    await pratinjau();
   };
 
   /* ------------------------------------------------------------------ */

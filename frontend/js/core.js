@@ -44,7 +44,7 @@
     return JSON.stringify(detail);
   }
 
-  S.api = async function (path, { method = "GET", body, auth = false, signal } = {}) {
+  S.api = async function (path, { method = "GET", body, auth = false, signal, file = false } = {}) {
     const headers = { Accept: "application/json" };
     const tok = S.token.get();
     if (tok && (auth || method !== "GET")) headers.Authorization = `Bearer ${tok}`;
@@ -56,6 +56,10 @@
       if (err.name === "AbortError") throw err;
       throw new ApiError("Tidak dapat terhubung ke server. Periksa koneksi internet.", 0);
     }
+    if (file && res.ok) {
+      const nama = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "");
+      return { blob: await res.blob(), nama: nama ? nama[1] : "unduhan" };
+    }
     let data = null;
     const text = await res.text();
     if (text) { try { data = JSON.parse(text); } catch (_) { data = null; } }
@@ -65,6 +69,17 @@
       throw err;
     }
     return data;
+  };
+
+  /** Unduh berkas dari endpoint yang memerlukan token petugas. */
+  S.unduh = async function (path) {
+    const { blob, nama } = await S.api(path, { auth: true, file: true });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nama;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return nama;
   };
 
   /* ---------------- Tema terang / gelap ---------------- */
@@ -166,6 +181,11 @@
     target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
     water: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
     home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14" rx="1"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',
   };
   S.icon = function (name, cls = "") {
