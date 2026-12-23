@@ -21,13 +21,13 @@ Aplikasi Full-Stack WebGIS operasional dua peran (**POV Warga** & **POV Command 
 * **Panel Aksi Cepat Warga:**
   * Penentuan lokasi via **GPS Browser** (`navigator.geolocation.getCurrentPosition()` dengan *fallback* koordinat Semanggi, Surakarta jika izin ditolak/HTTP) atau **Klik / Geser Pin di Peta**.
   * Tombol utama **EVAKUASI SEKARANG:** Mencari posko evakuasi terdekat yang masih memiliki sisa kapasitas (`ORDER BY posko.lokasi <-> titik_warga LIMIT 1`), menggambar jalur `ST_MakeLine`, menampilkan sisa kapasitas, dan tombol **Buka Rute di Google Maps** (`https://www.google.com/maps/dir/?api=1&origin=...&destination=...&travelmode=driving`).
-  * **Slider Radius Posko (500 m – 5.000 m):** Mengeksekusi `ST_DWithin` secara *real-time* untuk melihat alternatif posko sekitar.
+  * **Slider Radius Posko (500 m – 10.000 m):** Mengeksekusi `ST_DWithin` secara *real-time* untuk melihat alternatif posko sekitar.
 
 ### B. POV 2 — Command Center BPBD Kota Surakarta (Setelah Login)
 * **Kredensial Login Demo BPBD:**
   * **Username:** `admin`
   * **Password:** `bpbdsolo2026`
-* Navigasi melalui **Slim Left Icon Rail** dengan 4 modul operasional:
+* Navigasi melalui **Slim Left Icon Rail** dengan 5 modul operasional:
   1. **Overview & Peta Taktis:** Layout Bento Grid dengan panel Hero *Monitoring Banjir Solo Raya*, kartu sorotan sensor paling kritis (*top-notch contrast card*), dan 4 Bento Stat Cards besar (*Tinggi Muka Air Maks*, *Warga Terevakuasi*, *Sensor AWAS/SIAGA*, *Total Luas Zona Rawan Ha*).
   2. **Manajemen Spasial (Zona Rawan, Posko & Sensor):**
      * Tambah poligon zona rawan baru langsung di peta via **Leaflet.draw** atau generator **ST_Buffer**, lengkap dengan **Tingkat Bahaya Bertingkat** (`RENDAH`, `SEDANG`, `TINGGI`, `KRITIS`), **Color Picker kustom**, dan **Slider Opasitas** yang langsung sinkron ke peta warga.
@@ -38,6 +38,11 @@ Aplikasi Full-Stack WebGIS operasional dua peran (**POV Warga** & **POV Command 
      * Grafik batang bertumpuk **Warga Terevakuasi vs Sisa Kapasitas per Posko** + form update cepat pengungsi.
      * Tabel langsung hasil Query 1 (`ST_Intersects`) dan Query 5 (`ST_Area`).
   4. **Broadcast Early Warning System:** Membuat, mengaktifkan/menonaktifkan, dan menghapus peringatan dini (`peringatan_dini`) yang langsung tampil di layar POV Warga.
+  5. **Laporan (Cetak Surat Pengantar):** Menyusun surat pengantar dengan lampiran laporan situasi banjir.
+     * Isian surat: nomor (terisi otomatis dengan pola `360/{urut}/{bulan}/{tahun}`), tujuan, penandatangan, jumlah salinan, dan pilihan isi laporan.
+     * Pratinjau halaman A4 mengikuti isian. **Cetak Surat** membuka dialog cetak browser sebanyak jumlah salinan, **Unduh PDF** menghasilkan berkas PDF dari server.
+     * Surat yang dicetak atau diunduh masuk arsip `surat_pengantar` beserta potret datanya. Pilih surat lama di kolom **Data per** untuk mencetak ulang dengan isi yang sama.
+     * Nama dan NIP penandatangan ditulis tangan pada garis titik-titik karena aplikasi tidak menyimpan data pejabat.
 
 ---
 
@@ -50,6 +55,8 @@ Aplikasi Full-Stack WebGIS operasional dua peran (**POV Warga** & **POV Command 
 ```bash
 docker compose up --build -d
 ```
+
+Database yang sudah ada dari versi sebelumnya tidak perlu direset. Tabel `surat_pengantar` ditambahkan otomatis saat aplikasi mulai.
 
 Untuk mereset total database dari skrip `init.sql` & `seed.sql`:
 ```bash
@@ -76,6 +83,7 @@ Seluruh tabel spasial menggunakan tipe **`GEOGRAPHY(..., 4326)`** (satuan meter 
 | **`sungai`** | `id_sungai`, `nama_sungai` | `alur GEOGRAPHY(LineString, 4326)` (`GIST`) |
 | **`zona_rawan`** | `id_zona`, `nama_zona`, `tingkat`, `warna_hex`, `opasitas` | `area GEOGRAPHY(Polygon, 4326)` (`GIST`) |
 | **`peringatan_dini`** | `id_peringatan`, `judul`, `pesan`, `tingkat_bahaya`, `wilayah_terdampak`, `is_active`, `created_at` | Indeks `(is_active, created_at DESC)` |
+| **`surat_pengantar`** | `id_surat`, `nomor_surat (UNIQUE)`, `tujuan`, `penandatangan`, `jumlah_salinan`, `isi_laporan`, `data_per`, `data_laporan (JSONB)`, `dibuat_oleh`, `dibuat_pada` | Indeks `(dibuat_pada DESC)` |
 
 ---
 
@@ -95,6 +103,7 @@ Seluruh tabel spasial menggunakan tipe **`GEOGRAPHY(..., 4326)`** (satuan meter 
 * **Layer GeoJSON:** `GET /api/layers/sungai`, `GET /api/layers/zona-rawan`, `GET /api/layers/sensor`, `GET /api/layers/posko`
 * **Early Warning System:** `GET /api/peringatan`, `POST /api/peringatan`, `PATCH /api/peringatan/{id}`, `DELETE /api/peringatan/{id}`
 * **Statistik Chart.js:** `GET /api/statistik/sensor-tren`, `GET /api/statistik/evakuasi-posko`
+* **Surat Pengantar (Bearer Token):** `GET /api/surat-pengantar/draf`, `POST /api/surat-pengantar/pratinjau`, `POST /api/surat-pengantar`, `GET /api/surat-pengantar`, `GET /api/surat-pengantar/{id}`, `GET /api/surat-pengantar/{id}/pdf`
 * **CRUD Spasial BPBD (Bearer Token):**
   * Zona Rawan: `POST /api/admin/zona-rawan`, `PUT /api/admin/zona-rawan/{id}`, `DELETE /api/admin/zona-rawan/{id}`
   * Posko: `POST /api/admin/posko`, `PUT /api/admin/posko/{id}`, `DELETE /api/admin/posko/{id}`
@@ -107,7 +116,7 @@ Seluruh tabel spasial menggunakan tipe **`GEOGRAPHY(..., 4326)`** (satuan meter 
 1. **Mulai di POV Warga (`http://localhost:8000`):**
    * Tunjukkan tampilan layar penuh yang bersih dengan logo BPBD Kota Surakarta di kiri atas, banner **Early Warning** merah yang sedang aktif, dan coba tombol **Dark / Light Mode** untuk memperlihatkan perubahan tema UI + *basemap* peta secara simultan.
    * Klik **Gunakan GPS Saya** (atau klik **Klik di Peta** lalu pilih titik di sekitar Semanggi/Jurug), kemudian klik **EVAKUASI SEKARANG**.
-   * Perlihatkan jalur putus-putus `ST_MakeLine` ke posko terdekat yang tersedia, sisa kapasitasnya, tombol **Buka Rute di Google Maps**, serta geser **Slider Radius (500–5.000 m)** untuk mendemokan `ST_DWithin`.
+   * Perlihatkan jalur putus-putus `ST_MakeLine` ke posko terdekat yang tersedia, sisa kapasitasnya, tombol **Buka Rute di Google Maps**, serta geser **Slider Radius (500–10.000 m)** untuk mendemokan `ST_DWithin`.
 2. **Masuk ke POV Command Center BPBD:**
    * Klik **Login Petugas BPBD** di kanan atas, masukkan `admin` / `bpbdsolo2026`.
    * Di **Modul 1 (Overview & Peta Taktis)**, tunjukkan arsitektur Bento Grid, kartu sorotan titik paling kritis, 4 kartu KPI besar, serta tombol **Sempadan 200 m** (`ST_Buffer`) dan **Rute AWAS** (`<->` + `ST_MakeLine`).
@@ -120,5 +129,6 @@ Seluruh tabel spasial menggunakan tipe **`GEOGRAPHY(..., 4326)`** (satuan meter 
 5. **Demo Broadcast Early Warning → Real-Time di POV Warga (Modul 4):**
    * Klik ikon megafon di rail kiri, buat siaran **Early Warning** baru dan klik **Siarkan Peringatan Sekarang**.
    * Klik **Logout** di pojok kiri bawah rail untuk kembali ke **POV Warga** — peringatan baru dan zona rawan yang baru digambar langsung muncul pada peta warga.
-6. **Inspektor 5 Query PostGIS:**
-   * Klik ikon `</>` di kiri bawah rail Admin untuk menampilkan kelima query SQL asli selama sesi tanya jawab dosen.
+6. **Demo Cetak Surat Pengantar (Modul 5):**
+   * Dari Command Center, klik ikon dokumen di rail kiri. Angka di surat berasal dari Query 1 (`ST_Intersects`), Query 3 (`<->` + `ST_Distance`), dan Query 5 (`ST_Area`).
+   * Klik **Cetak Surat**, lalu ubah tinggi air salah satu sensor di **Kelola Data**. Kembali ke **Laporan** dan pilih surat tadi di kolom **Data per**: isinya tetap seperti saat surat terbit.

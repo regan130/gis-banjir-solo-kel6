@@ -39,6 +39,7 @@ from backend.schemas import (
     ZonaRawanCreateRequest,
     ZonaRawanEditRequest,
 )
+from backend.surat import router as surat_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -94,6 +95,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(surat_router)
 
 
 # ============================================================================
@@ -506,7 +509,7 @@ def query_posko_dalam_radius(
         2000,
         ge=500,
         le=MAX_JARAK_EVAKUASI_M,
-        description="Radius pencarian dalam meter (500 - 5000 m)",
+        description="Radius pencarian dalam meter (500 - 10000 m)",
     ),
     db: Session = Depends(get_db),
 ):

@@ -7,7 +7,7 @@ Desain antarmuka WebGIS peringatan dan evakuasi banjir BPBD Kota Surakarta, diek
 | File | Isi |
 |---|---|
 | `dark/desktop-warga.svg` | Layar warga desktop W01–W11 (1440 × 900) |
-| `dark/desktop-petugas.svg` | Layar petugas desktop P01–P15 (1440 × 900) |
+| `dark/desktop-petugas.svg` | Layar petugas desktop P01–P18 (1440 × 900) |
 | `dark/mobile-warga.svg` | Layar warga mobile M01–M08 (390 × 844) |
 | `light/…` | Tiga file yang sama dalam tema terang |
 | `komponen-siaga.svg` | Komponen: ikon, tombol, label status, banner, legenda, item posko, input |
@@ -40,6 +40,7 @@ Desain antarmuka WebGIS peringatan dan evakuasi banjir BPBD Kota Surakarta, diek
 | P07–P11 | Kelola Data: Sensor, Posko, Zona, Tambah Zona, Hapus Zona |
 | P12 | Statistik |
 | P13–P15 | Peringatan Dini, Konfirmasi Siaran, Siaran Terkirim |
+| P16–P18 | Laporan: Surat Pengantar, Lampiran Laporan, Surat Tercetak |
 
 **Warga (mobile)**
 
@@ -59,5 +60,6 @@ Halaman petugas hanya tersedia untuk desktop karena Command Center dipakai di me
 ## Catatan
 
 - Font: Poppins. Pasang Poppins sebelum membuka SVG di Figma atau Illustrator.
+- Kertas surat di P16–P18 memakai Arimo (setara Arial) dan tetap putih di kedua tema.
 - Warna: oranye BPBD `#E87A24`, merah peringatan `#D92B2B`, latar gelap `#12151C`.
 - Data peta di desain mengikuti `db/seed.sql`.
