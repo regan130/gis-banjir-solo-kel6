@@ -132,5 +132,3 @@ Seluruh tabel spasial menggunakan tipe **`GEOGRAPHY(..., 4326)`** (satuan meter 
 6. **Demo Cetak Surat Pengantar (Modul 5):**
    * Dari Command Center, klik ikon dokumen di rail kiri. Angka di surat berasal dari Query 1 (`ST_Intersects`), Query 3 (`<->` + `ST_Distance`), dan Query 5 (`ST_Area`).
    * Klik **Cetak Surat**, lalu ubah tinggi air salah satu sensor di **Kelola Data**. Kembali ke **Laporan** dan pilih surat tadi di kolom **Data per**: isinya tetap seperti saat surat terbit.
-7. **Inspektor 5 Query PostGIS:**
-   * Klik ikon `</>` di kiri bawah rail Admin untuk menampilkan kelima query SQL asli selama sesi tanya jawab dosen.
