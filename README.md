@@ -21,7 +21,7 @@ Aplikasi Full-Stack WebGIS operasional dua peran (**POV Warga** & **POV Command 
 * **Panel Aksi Cepat Warga:**
   * Penentuan lokasi via **GPS Browser** (`navigator.geolocation.getCurrentPosition()` dengan *fallback* koordinat Semanggi, Surakarta jika izin ditolak/HTTP) atau **Klik / Geser Pin di Peta**.
   * Tombol utama **EVAKUASI SEKARANG:** Mencari posko evakuasi terdekat yang masih memiliki sisa kapasitas (`ORDER BY posko.lokasi <-> titik_warga LIMIT 1`), menggambar jalur `ST_MakeLine`, menampilkan sisa kapasitas, dan tombol **Buka Rute di Google Maps** (`https://www.google.com/maps/dir/?api=1&origin=...&destination=...&travelmode=driving`).
-  * **Slider Radius Posko (500 m – 5.000 m):** Mengeksekusi `ST_DWithin` secara *real-time* untuk melihat alternatif posko sekitar.
+  * **Slider Radius Posko (500 m – 10.000 m):** Mengeksekusi `ST_DWithin` secara *real-time* untuk melihat alternatif posko sekitar.
 
 ### B. POV 2 — Command Center BPBD Kota Surakarta (Setelah Login)
 * **Kredensial Login Demo BPBD:**
@@ -116,7 +116,7 @@ Seluruh tabel spasial menggunakan tipe **`GEOGRAPHY(..., 4326)`** (satuan meter 
 1. **Mulai di POV Warga (`http://localhost:8000`):**
    * Tunjukkan tampilan layar penuh yang bersih dengan logo BPBD Kota Surakarta di kiri atas, banner **Early Warning** merah yang sedang aktif, dan coba tombol **Dark / Light Mode** untuk memperlihatkan perubahan tema UI + *basemap* peta secara simultan.
    * Klik **Gunakan GPS Saya** (atau klik **Klik di Peta** lalu pilih titik di sekitar Semanggi/Jurug), kemudian klik **EVAKUASI SEKARANG**.
-   * Perlihatkan jalur putus-putus `ST_MakeLine` ke posko terdekat yang tersedia, sisa kapasitasnya, tombol **Buka Rute di Google Maps**, serta geser **Slider Radius (500–5.000 m)** untuk mendemokan `ST_DWithin`.
+   * Perlihatkan jalur putus-putus `ST_MakeLine` ke posko terdekat yang tersedia, sisa kapasitasnya, tombol **Buka Rute di Google Maps**, serta geser **Slider Radius (500–10.000 m)** untuk mendemokan `ST_DWithin`.
 2. **Masuk ke POV Command Center BPBD:**
    * Klik **Login Petugas BPBD** di kanan atas, masukkan `admin` / `bpbdsolo2026`.
    * Di **Modul 1 (Overview & Peta Taktis)**, tunjukkan arsitektur Bento Grid, kartu sorotan titik paling kritis, 4 kartu KPI besar, serta tombol **Sempadan 200 m** (`ST_Buffer`) dan **Rute AWAS** (`<->` + `ST_MakeLine`).
