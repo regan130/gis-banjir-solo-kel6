@@ -9,6 +9,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -138,6 +139,45 @@ class SuratPengantar(Base):
     data_laporan = Column(JSONB, nullable=False)  # potret laporan saat surat terbit
     dibuat_oleh = Column(String(80), nullable=False)
     dibuat_pada = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class WilayahPrakiraan(Base):
+    __tablename__ = "wilayah_prakiraan"
+    __table_args__ = (
+        CheckConstraint("bagian IN ('HULU', 'KORIDOR')", name="wilayah_prakiraan_bagian_check"),
+    )
+
+    adm4 = Column(String(13), primary_key=True)  # kode wilayah tingkat IV
+    nama = Column(String(80), nullable=False)
+    kecamatan = Column(String(80), nullable=False)
+    kabupaten = Column(String(80), nullable=False)
+    bagian = Column(String(10), nullable=False)  # HULU / KORIDOR
+    lokasi = Column(
+        Geography(geometry_type="POINT", srid=4326, spatial_index=True),
+        nullable=False,
+    )
+
+
+class PrakiraanHujan(Base):
+    __tablename__ = "prakiraan_hujan"
+    __table_args__ = (
+        UniqueConstraint("adm4", "waktu", "sumber"),
+        CheckConstraint(
+            "kategori IN ('TIDAK_HUJAN', 'RINGAN', 'SEDANG', 'LEBAT')",
+            name="prakiraan_hujan_kategori_check",
+        ),
+        CheckConstraint("sumber IN ('BMKG', 'SIMULASI')", name="prakiraan_hujan_sumber_check"),
+    )
+
+    id_prakiraan = Column(Integer, primary_key=True, index=True)
+    adm4 = Column(
+        String(13), ForeignKey("wilayah_prakiraan.adm4", ondelete="CASCADE"), nullable=False
+    )
+    waktu = Column(DateTime(timezone=True), nullable=False)
+    cuaca = Column(String(60), nullable=False)
+    kategori = Column(String(12), nullable=False)
+    sumber = Column(String(10), nullable=False, default="BMKG")
+    diambil_pada = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class Jembatan(Base):

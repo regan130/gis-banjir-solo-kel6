@@ -12,7 +12,7 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const st = {
-    view: null, layers: null, summary: null, awas: null, q1: null, q5: null, warnings: [],
+    view: null, layers: null, summary: null, awas: null, hujan: null, q1: null, q5: null, warnings: [],
     tab: "sensor", search: "", editing: null, openZona: null, lastChanged: null,
     sempadanOn: false, sempadanGeo: null, pick: null, draw: null, charts: {}, form: {},
   };
@@ -34,12 +34,10 @@
   };
   const kecamatan = (n) => { const m = /Kec\.\s*([^,]+)/i.exec(n || ""); return m ? m[1].trim() : ""; };
   function poskoStatus(p) {
-    const pct = (p.terisi / Math.max(1, p.kapasitas)) * 100;
-    if (pct >= 100) return { cls: "chip--penuh", label: "Penuh", color: css("--red") };
-    if (pct >= 75) return { cls: pct >= 90 ? "chip--penuh" : "chip--hampir", label: "Hampir penuh", color: pct >= 90 ? css("--red") : css("--orange") };
-    return { cls: "chip--tersedia", label: "Tersedia", color: css("--green") };
+    const h = S.hunian(p);
+    const [cls, warna] = { PENUH: ["chip--penuh", "--red"], HAMPIR_PENUH: ["chip--hampir", "--orange"], TERSEDIA: ["chip--tersedia", "--green"] }[h.kode];
+    return { cls, label: h.label, color: css(warna) };
   }
-  const occColor = (pct) => (pct >= 82 ? "#D92B2B" : pct >= 60 ? "#E87A24" : "#2E9B6A");
   const chip = (s) => `<span class="chip chip--${String(s).toLowerCase()}">${S.esc(String(s).toUpperCase())}</span>`;
   const btnBusy = (btn, label) => { if (!btn) return () => {}; const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span><span>${label}</span>`; return () => { btn.disabled = false; btn.innerHTML = html; }; };
 
@@ -106,10 +104,16 @@
   /* Data                                                                */
   /* ------------------------------------------------------------------ */
   async function refreshCore() {
-    const [layers, summary, awas] = await Promise.all([S.PetaSiaga.fetchLayers(), S.api("/api/summary"), S.api("/api/analisis/posko-terdekat-awas")]);
-    st.layers = layers; st.summary = summary; st.awas = awas;
+    const [layers, summary, awas, hujan] = await Promise.all([S.PetaSiaga.fetchLayers(), S.api("/api/summary"), S.api("/api/analisis/posko-terdekat-awas"), S.api("/api/prakiraan-hujan").catch(() => st.hujan)]);
+    st.layers = layers; st.summary = summary; st.awas = awas; st.hujan = hujan;
     if (peta) peta.setData(layers);
   }
+  async function muatHujan() { st.hujan = await S.api("/api/prakiraan-hujan").catch(() => st.hujan); }
+  setInterval(async () => {
+    if (document.hidden || $("#app").hidden) return;
+    await muatHujan();
+    if (st.view === "dasbor") renderHujan();
+  }, 300000);
   async function refreshQ() {
     const [q1, q5] = await Promise.all([S.api("/api/analisis/sensor-dalam-zona"), S.api("/api/analisis/luas-zona-rawan")]);
     st.q1 = q1; st.q5 = q5;
@@ -150,7 +154,7 @@
     const pct = Math.min(100, Number(p.persen_terisi || 0));
     popup(m.getLatLng(), `<h3 class="posko-pop__name">${S.esc(p.nama_posko)}</h3>
       <div class="posko-pop__row"><span>Terisi</span><b class="num">${S.fmt.num(p.terisi)} / ${S.fmt.num(p.kapasitas)}</b></div>
-      <div class="bar"><span style="width:${pct}%;background:${occColor(pct)}"></span></div>
+      <div class="bar"><span style="width:${pct}%;background:${poskoStatus(p).color}"></span></div>
       <button type="button" class="btn btn--soft btn--sm btn--block" style="margin-top:10px" data-edit-posko="${p.id_posko}">${S.icon("pencil")}<span>Ubah data posko</span></button>`, { offset: [0, -8] });
   }
   function onZonaClick(p, e) {
@@ -296,6 +300,7 @@
           </div>
         </div>
         <div class="cc-card kritis-card" id="kritis"></div>
+        <div class="cc-card" id="hujan"></div>
         <div class="stat-cards" id="stats"></div>
         <div class="cc-card chart-card"><div class="cc-card__title">Tinggi air sepanjang Bengawan Solo · hulu ke hilir</div><div class="chart-box"><canvas id="ch-river" aria-label="Grafik tinggi air sepanjang Bengawan Solo"></canvas></div></div>
       </div>`;
@@ -304,7 +309,7 @@
     peta.fitStudy([30, 30]);
     if (st.sempadanOn && st.sempadanGeo) peta.showSempadan(st.sempadanGeo);
     (st.awas?.items || []).forEach((it) => peta.addLabel([it.sensor_lat, it.sensor_lon], S.fmt.meter(it.jarak_meter), { cls: "map-label--red", direction: "left", offset: [-10, 0] }));
-    renderKritis(); renderStats(); renderRiverChart();
+    renderKritis(); renderHujan(); renderStats(); renderRiverChart();
     $("#tool-sempadan", v).addEventListener("click", toggleSempadan);
   };
 
@@ -317,10 +322,14 @@
     } else peta.hideSempadan();
   }
 
+  /** Posko terdekat sudah mencapai ambang hunian: sebutkan posko pengalihannya. */
+  const alihText = (it) => `Terisi ${S.hunian(it).pct}%, alihkan ke <b>${S.esc(S.fmt.poskoName(it.posko_alternatif.nama_posko))}</b> <span class="num">(${S.fmt.meter(it.posko_alternatif.jarak_meter)}${it.posko_alternatif.menyeberang_sungai ? ", seberang sungai" : ""})</span>`;
+
   function renderKritis() {
     const k = st.summary?.sensor_tertinggi;
     const el = $("#kritis");
     if (!k) { el.innerHTML = '<div class="empty-note">Belum ada data sensor.</div>'; return; }
+    const alih = (st.awas?.items || []).find((x) => x.id_sensor === k.id_sensor && x.posko_alternatif);
     const cm = Number(k.ketinggian_air_cm);
     const col = cm >= 250 ? css("--red") : cm >= 200 ? css("--orange-ink") : cm >= 150 ? css("--yellow-ink") : css("--green-ink");
     const delta = cm >= 250 ? `${cm - 250} cm di atas batas Awas` : cm >= 200 ? `${250 - cm} cm di bawah batas Awas` : cm >= 150 ? `${200 - cm} cm di bawah batas Siaga` : `${150 - cm} cm di bawah batas Waspada`;
@@ -335,8 +344,21 @@
           <span class="eyebrow">Posko terdekat</span>
           <div class="kritis-card__posko">${S.esc(S.fmt.poskoName(k.nearest_posko_nama || "Belum ada posko"))}</div>
           <div class="text-sm num">${k.nearest_jarak_meter ? S.fmt.meter(k.nearest_jarak_meter) : ""}</div>
+          ${alih ? `<div class="kritis-card__alih">${alihText(alih)}</div>` : ""}
         </div>
       </div>`;
+  }
+
+  const hujanKosong = (p) => `<div class="empty-note">Prakiraan hujan belum tersedia. ${S.esc((p && p.galat) || "")}</div>`;
+  function renderHujan() {
+    const p = st.hujan, el = $("#hujan");
+    if (!p || !p.tersedia) { el.innerHTML = `<div class="cc-card__title" style="margin:0">Prakiraan hujan 24 jam</div>${hujanKosong(p)}`; return; }
+    const d = p.draf_peringatan;
+    el.innerHTML = `
+      <div class="cc-card__title"><span>Prakiraan hujan 24 jam</span>${chip(p.tingkat)}</div>
+      ${S.hujanStrip(p)}
+      <div class="hujan-kaki"><span><b>${S.esc(S.hujanPuncak(p))}</b><br>${S.esc(S.hujanSumber(p))}</span>
+        ${d && !d.sudah_tayang ? `<button type="button" class="btn btn--primary btn--sm" data-go="peringatan">Tinjau Draf</button>` : ""}</div>`;
   }
 
   function renderStats() {
@@ -395,6 +417,7 @@
               <div class="awas-item__top">${chip("AWAS")}${it.id_sensor === st.lastChanged ? '<span class="chip chip--baru">Baru</span>' : `<span class="num">${S.fmt.num(it.ketinggian_air_cm)} cm</span>`}</div>
               <div class="awas-item__name">${S.esc(S.fmt.sensorName(it.nama_sensor))}</div>
               <div class="awas-item__route">${S.icon("arrow-right")}<span>${S.esc(S.fmt.poskoName(it.nama_posko))}</span><span class="num">${S.fmt.meter(it.jarak_meter)}</span></div>
+              ${it.posko_alternatif ? `<div class="awas-item__alih">${alihText(it)}</div>` : ""}
             </div>`).join("") : '<div class="cc-card empty-note">Tidak ada sensor berstatus AWAS saat ini. Ubah status sensor di menu Kelola Data untuk mendemokan Query 3.</div>'}
         </div>
       </div>`;
@@ -404,6 +427,12 @@
     items.forEach((it) => {
       const ll = it.garis_geojson.coordinates.map((c) => [c[1], c[0]]);
       all.push(...ll);
+      const alt = it.posko_alternatif;
+      if (alt) {
+        all.push([alt.lat, alt.lon]);
+        peta.drawRoute([[it.sensor_lat, it.sensor_lon], [alt.lat, alt.lon]], { color: "#E87A24", weight: 2, dash: "3 6", label: S.fmt.meter(alt.jarak_meter), labelClass: "map-label--orange" });
+        peta.addLabel([alt.lat, alt.lon], S.fmt.poskoName(alt.nama_posko), { direction: "top", offset: [0, -14] });
+      }
       peta.drawRoute(ll, { color: "#D92B2B", weight: 2.5, dash: "6 6", label: S.fmt.meter(it.jarak_meter), labelClass: "map-label--red" });
       peta.addLabel([it.posko_lat, it.posko_lon], S.fmt.poskoName(it.nama_posko), { direction: "top", offset: [0, -14] });
     });
@@ -412,7 +441,8 @@
       const it = items.find((x) => x.id_sensor === Number(el.dataset.awas));
       v.querySelectorAll(".awas-item").forEach((x) => x.classList.toggle("is-active", x === el));
       peta.setActivePosko(it.id_posko);
-      peta.fitPoints([[it.sensor_lat, it.sensor_lon], [it.posko_lat, it.posko_lon]], { padding: [90, 90], maxZoom: 16 });
+      const alt = it.posko_alternatif;
+      peta.fitPoints([[it.sensor_lat, it.sensor_lon], [it.posko_lat, it.posko_lon], ...(alt ? [[alt.lat, alt.lon]] : [])], { padding: [90, 90], maxZoom: 16 });
     }));
     if (changed) setTimeout(() => { st.lastChanged = null; }, 15000);
   };
@@ -931,7 +961,7 @@
           <div class="legend-inline">${trends.map((t, i) => `<span><i style="background:${COLORS[i]}"></i>${S.esc(S.fmt.sensorName(t.s.nama_sensor))}</span>`).join("")}</div>
           <div class="chart-box"><canvas id="ch-tren"></canvas></div></div>
         <div class="cc-card" style="display:flex;flex-direction:column;min-height:0"><div class="cc-card__title"><span>Keterisian posko</span><span class="num" style="text-transform:none;letter-spacing:0">${S.fmt.num(evak.total_terevakuasi)} / ${S.fmt.num(evak.total_kapasitas)} orang</span></div>
-          <div class="occ-list">${occ.map((p) => `<div class="occ-row"><span class="occ-row__name" title="${S.esc(p.nama_posko)}">${S.esc(S.fmt.poskoName(p.nama_posko))}</span><div class="bar"><span style="width:${Math.min(100, p.persen_terisi)}%;background:${occColor(p.persen_terisi)}"></span></div><span class="occ-row__pct num">${Math.round(p.persen_terisi)}%</span></div>`).join("")}</div></div>
+          <div class="occ-list">${occ.map((p) => `<div class="occ-row"><span class="occ-row__name" title="${S.esc(p.nama_posko)}">${S.esc(S.fmt.poskoName(p.nama_posko))}</span><div class="bar"><span style="width:${Math.min(100, p.persen_terisi)}%;background:${poskoStatus(p).color}"></span></div><span class="occ-row__pct num">${Math.round(p.persen_terisi)}%</span></div>`).join("")}</div></div>
       </div>`;
     const c = chartBase();
     const ss = tren.sensors;
@@ -959,8 +989,8 @@
   /* ---------- P13–P15 Peringatan dini ---------- */
   VIEWS.peringatan = async (v) => {
     setHead("Peringatan dini", "Kirim Peringatan ke Warga");
-    const res = await S.api("/api/peringatan");
-    st.warnings = res.items || [];
+    const [res, hujan] = await Promise.all([S.api("/api/peringatan"), S.api("/api/prakiraan-hujan").catch(() => st.hujan)]);
+    st.warnings = res.items || []; st.hujan = hujan;
     st.form = st.form.pw || { judul: "", pesan: "", tingkat: "AWAS", wilayah: "" };
     v.innerHTML = `
       <div class="grid grid--peringatan">
@@ -974,6 +1004,7 @@
           <button type="submit" class="btn btn--danger btn--block"><span>Kirim Peringatan</span>${S.icon("radio")}</button>
         </form>
         <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div class="cc-card" id="pw-hujan"></div>
           <div class="cc-card"><div class="cc-card__title">Tampilan di layar warga</div><div class="preview-box" id="pw-preview"></div></div>
           <div class="cc-card"><div class="cc-card__title"><span>Sedang tayang</span><span style="color:var(--green-ink);text-transform:none;letter-spacing:0" id="pw-count"></span></div><div class="live-list" id="pw-list"></div></div>
         </div>
@@ -996,11 +1027,47 @@
           <button type="button" class="row-edit-btn" aria-label="Hapus peringatan" data-del-w="${w.id_peringatan}">${S.icon("trash")}</button>
         </div>`).join("") || '<div class="empty-note">Belum ada peringatan.</div>';
     };
-    preview(); renderList();
+    const pilihTingkat = (t) => $$("#pw-tingkat .seg__btn").forEach((x) => x.classList.toggle("is-active", x.dataset.v === t));
+    // Prakiraan hanya menyiapkan draf. Petugas tetap memeriksa dan menekan Kirim Peringatan.
+    const renderSaran = () => {
+      const p = st.hujan, simulasi = p?.sumber === "SIMULASI", d = p?.draf_peringatan;
+      const isi = !p || !p.tersedia ? hujanKosong(p) : `
+        ${S.hujanStrip(p)}
+        ${d ? `<div class="saran"><div class="saran__judul">${S.esc(d.judul)}</div><p class="saran__pesan">${S.esc(d.pesan)}</p>
+          ${d.sudah_tayang ? "<b class=\"text-sm\">Peringatan ini sedang tayang.</b>" : '<button type="button" class="btn btn--primary btn--sm" data-hujan="draf">Pakai sebagai Draf</button>'}</div>`
+          : '<p class="saran-kosong">Tidak ada hujan sedang atau lebat dalam 24 jam ke depan, jadi belum perlu peringatan.</p>'}
+        <div class="hujan-wilayah">${p.wilayah.map((w) => `<div><span>${S.esc(w.nama)} <small>${S.esc(w.kabupaten)}${w.bagian === "HULU" ? " · hulu" : ""}</small></span><span class="num">${S.esc(S.hujanPuncak({ puncak: w }))}</span></div>`).join("")}</div>`;
+      $("#pw-hujan").innerHTML = `
+        <div class="cc-card__title"><span>Prakiraan hujan 24 jam</span>${p?.tingkat ? chip(p.tingkat) : ""}</div>${isi}
+        <div class="hujan-kaki"><span>${p ? S.esc(S.hujanSumber(p)) : ""}</span><span style="display:flex;gap:16px">
+          ${simulasi ? "" : `<button type="button" class="link-btn" data-hujan="perbarui">${S.icon("reset")}<span>Perbarui</span></button>`}
+          <button type="button" class="link-btn" data-hujan="${simulasi ? "henti" : "simulasi"}">${S.icon("water")}<span>${simulasi ? "Hentikan simulasi" : "Simulasi hujan lebat"}</span></button></span></div>`;
+    };
+    const muatSaran = async () => { await muatHujan(); if (st.view === "peringatan") renderSaran(); };
+    $("#pw-hujan").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-hujan]"); if (!b) return;
+      const act = b.dataset.hujan;
+      if (act === "draf") {
+        const d = st.hujan.draf_peringatan, terisi = $("#pw-judul").value.trim() || $("#pw-pesan").value.trim();
+        if (terisi && terisi !== d.judul && !(await S.confirm({ icon: "pencil", title: "Ganti isi formulir?", text: "Tulisan di formulir akan diganti dengan draf dari prakiraan hujan.", ok: "Ganti" }))) return;
+        $("#pw-judul").value = d.judul; $("#pw-pesan").value = d.pesan; $("#pw-wilayah").value = d.wilayah_terdampak;
+        pilihTingkat(d.tingkat_bahaya); preview(); $("#pw-judul").focus();
+        S.toast("Draf terisi. Periksa dulu, lalu kirim.");
+        return;
+      }
+      const [path, method, label] = { perbarui: ["/perbarui", "POST", "Mengambil…"], simulasi: ["/simulasi", "POST", "Menyiapkan…"], henti: ["/simulasi", "DELETE", "Menghentikan…"] }[act];
+      const done = btnBusy(b, label);
+      try {
+        st.hujan = await S.api(`/api/prakiraan-hujan${path}`, { method, auth: true });
+        renderSaran();
+        if (act === "perbarui") S.toast(st.hujan.galat || "Prakiraan hujan diperbarui.", st.hujan.galat ? "danger" : "success");
+      } catch (ex) { S.toast(ex.message, "danger"); done(); }
+    });
+    preview(); renderList(); renderSaran();
     ["#pw-judul", "#pw-wilayah"].forEach((s) => $(s).addEventListener("input", preview));
     $("#pw-tingkat").addEventListener("click", (e) => {
       const b = e.target.closest(".seg__btn"); if (!b) return;
-      $$("#pw-tingkat .seg__btn").forEach((x) => x.classList.toggle("is-active", x === b));
+      pilihTingkat(b.dataset.v);
       preview();
     });
     $("#pw-list").addEventListener("click", async (e) => {
@@ -1009,13 +1076,13 @@
         if (tg) {
           const id = +tg.dataset.toggleW, w = st.warnings.find((x) => x.id_peringatan === id);
           await S.api(`/api/peringatan/${id}`, { method: "PATCH", auth: true, body: { is_active: !w.is_active } });
-          w.is_active = !w.is_active; renderList(); S.toast(w.is_active ? "Peringatan ditayangkan ke warga." : "Peringatan dihentikan.", "success");
+          w.is_active = !w.is_active; renderList(); S.toast(w.is_active ? "Peringatan ditayangkan ke warga." : "Peringatan dihentikan.", "success"); await muatSaran();
         }
         if (del) {
           const id = +del.dataset.delW, w = st.warnings.find((x) => x.id_peringatan === id);
           if (!(await S.confirm({ icon: "trash", title: "Hapus peringatan?", text: w.judul, ok: "Hapus" }))) return;
           await S.api(`/api/peringatan/${id}`, { method: "DELETE", auth: true });
-          st.warnings = st.warnings.filter((x) => x.id_peringatan !== id); renderList(); S.toast("Peringatan dihapus.", "success");
+          st.warnings = st.warnings.filter((x) => x.id_peringatan !== id); renderList(); S.toast("Peringatan dihapus.", "success"); await muatSaran();
         }
       } catch (ex) { S.toast(ex.message, "danger"); }
     });
@@ -1039,9 +1106,10 @@
         const created = await S.api("/api/peringatan", { method: "POST", auth: true, body });
         S.toast("Siaran terkirim. Banner tampil di peta warga.", "success", 4200);
         $("#pw-form").reset();
-        $$("#pw-tingkat .seg__btn").forEach((x) => x.classList.toggle("is-active", x.dataset.v === "AWAS"));
+        pilihTingkat("AWAS");
         preview();
         const res2 = await S.api("/api/peringatan");
+        await muatSaran();
         st.warnings = res2.items || (created ? [created].concat(st.warnings) : st.warnings);
         renderList();
       } catch (ex) { S.toast(ex.message, "danger"); }

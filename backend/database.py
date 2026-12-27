@@ -105,11 +105,11 @@ def ensure_schema_and_seed() -> None:
                 raw_conn.commit()
                 logger.info("Eksekusi db/init.sql berhasil di-commit.")
 
-            # Volume pgdata yang dibuat sebelum menu Laporan ada belum punya tabel arsip surat.
-            # Seluruh pernyataan init.sql memakai IF NOT EXISTS, jadi data yang ada tidak berubah.
-            cur.execute("SELECT to_regclass('public.surat_pengantar');")
-            if cur.fetchone()[0] is None and init_sql_path.exists():
-                logger.info("Menambahkan tabel surat_pengantar ke database yang sudah ada...")
+            # Volume pgdata lama belum punya tabel arsip surat atau tabel prakiraan hujan.
+            # init.sql hanya memakai IF NOT EXISTS dan ON CONFLICT DO NOTHING, jadi data yang ada tidak berubah.
+            cur.execute("SELECT to_regclass('public.surat_pengantar'), to_regclass('public.prakiraan_hujan');")
+            if None in cur.fetchone() and init_sql_path.exists():
+                logger.info("Menambahkan tabel baru ke database yang sudah ada...")
                 cur.execute(init_sql_path.read_text(encoding="utf-8"))
                 raw_conn.commit()
 

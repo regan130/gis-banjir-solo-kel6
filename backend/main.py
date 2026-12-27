@@ -1,8 +1,9 @@
+import asyncio
 from contextlib import asynccontextmanager
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +18,7 @@ from backend.auth import (
     verify_credentials,
 )
 from backend.database import ensure_schema_and_seed, get_db
+from backend.prakiraan import jadwal_pembaruan, router as prakiraan_router
 from backend.schemas import (
     LoginRequest,
     LoginResponse,
@@ -24,6 +26,7 @@ from backend.schemas import (
     LuasZonaResponse,
     PeringatanCreateRequest,
     PeringatanUpdateRequest,
+    PoskoAlternatifItem,
     PoskoCreateRequest,
     PoskoEditRequest,
     PoskoRadiusItem,
@@ -53,6 +56,10 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 # Batas jangkauan layanan posko evakuasi (meter). Disamakan dengan batas maksimal slider radius.
 MAX_JARAK_EVAKUASI_M = 10000
 
+# Posko yang terisi sebanyak ini (persen) dianggap hampir penuh dan warga dialihkan ke posko lain.
+# Nilai yang sama dipakai antarmuka: S.AMBANG_HUNIAN di frontend/js/core.js.
+AMBANG_HUNIAN_PERSEN = 85
+
 DEFAULT_TMA_BY_STATUS = {
     "NORMAL": 115,
     "WASPADA": 170,
@@ -75,7 +82,9 @@ def build_google_maps_dir_url(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ensure_schema_and_seed()
+    tugas_prakiraan = asyncio.create_task(jadwal_pembaruan())
     yield
+    tugas_prakiraan.cancel()
 
 
 app = FastAPI(
@@ -97,6 +106,7 @@ app.add_middleware(
 )
 
 app.include_router(surat_router)
+app.include_router(prakiraan_router)
 
 
 # ============================================================================
@@ -573,18 +583,12 @@ def query_posko_dalam_radius(
 
 
 # 3a. Posko Terdekat dari Sensor Berstatus AWAS (KNN <-> + ST_Distance + ST_MakeLine)
-@app.get(
-    "/api/analisis/posko-terdekat-awas",
-    response_model=PoskoTerdekatAwasResponse,
-    tags=["5 Query Spasial PostGIS"],
-)
-def query_posko_terdekat_awas(
-    id_sensor: Optional[int] = Query(
-        None,
-        description="Opsional: filter hanya untuk 1 id_sensor berstatus AWAS tertentu",
-    ),
-    db: Session = Depends(get_db),
-):
+def ambil_posko_terdekat_awas(db: Session, id_sensor: Optional[int] = None) -> List[PoskoTerdekatAwasItem]:
+    """
+    Posko terdekat dari tiap sensor AWAS. Jika posko itu sudah mencapai AMBANG_HUNIAN_PERSEN,
+    posko_alternatif berisi posko terdekat lain yang keterisiannya masih di bawah ambang. Posko
+    di sisi Bengawan Solo yang sama dengan posko terdekat didahulukan.
+    """
     sql = """
         SELECT
             s.id_sensor,
@@ -603,7 +607,15 @@ def query_posko_terdekat_awas(
             ROUND(ST_Distance(s.lokasi, nearest.lokasi)::numeric, 2) AS jarak_meter,
             ST_AsGeoJSON(
                 ST_MakeLine(s.lokasi::geometry, nearest.lokasi::geometry)
-            )::json AS garis_geojson
+            )::json AS garis_geojson,
+            alt.id_posko AS alt_id_posko,
+            alt.nama_posko AS alt_nama_posko,
+            alt.kapasitas AS alt_kapasitas,
+            alt.terisi AS alt_terisi,
+            ST_Y(alt.lokasi::geometry) AS alt_lat,
+            ST_X(alt.lokasi::geometry) AS alt_lon,
+            ROUND(ST_Distance(s.lokasi, alt.lokasi)::numeric, 2) AS alt_jarak_meter,
+            alt.menyeberang_sungai AS alt_menyeberang_sungai
         FROM sensor s
         CROSS JOIN LATERAL (
             SELECT p.id_posko, p.nama_posko, p.kapasitas, p.terisi, p.lokasi
@@ -611,9 +623,26 @@ def query_posko_terdekat_awas(
             ORDER BY p.lokasi <-> s.lokasi
             LIMIT 1
         ) AS nearest
+        LEFT JOIN LATERAL (
+            SELECT
+                p.id_posko, p.nama_posko, p.kapasitas, p.terisi, p.lokasi,
+                EXISTS (
+                    SELECT 1 FROM sungai sg
+                    WHERE sg.jenis_sungai = 'UTAMA'
+                      AND ST_Intersects(
+                          ST_MakeLine(nearest.lokasi::geometry, p.lokasi::geometry)::geography,
+                          sg.alur
+                      )
+                ) AS menyeberang_sungai
+            FROM posko p
+            WHERE nearest.terisi * 100 >= nearest.kapasitas * :ambang
+              AND p.terisi * 100 < p.kapasitas * :ambang
+            ORDER BY menyeberang_sungai ASC, ST_Distance(p.lokasi, s.lokasi) ASC
+            LIMIT 1
+        ) AS alt ON TRUE
         WHERE s.status = 'AWAS'
     """
-    params = {}
+    params = {"ambang": AMBANG_HUNIAN_PERSEN}
     if id_sensor is not None:
         sql += " AND s.id_sensor = :id_sensor"
         params["id_sensor"] = id_sensor
@@ -621,7 +650,7 @@ def query_posko_terdekat_awas(
 
     rows = db.execute(text(sql), params).mappings().all()
 
-    items = [
+    return [
         PoskoTerdekatAwasItem(
             id_sensor=r["id_sensor"],
             nama_sensor=r["nama_sensor"],
@@ -638,10 +667,37 @@ def query_posko_terdekat_awas(
             posko_lon=float(r["posko_lon"]),
             jarak_meter=float(r["jarak_meter"]),
             garis_geojson=r["garis_geojson"],
+            posko_alternatif=PoskoAlternatifItem(
+                id_posko=r["alt_id_posko"],
+                nama_posko=r["alt_nama_posko"],
+                kapasitas=int(r["alt_kapasitas"]),
+                terisi=int(r["alt_terisi"]),
+                sisa_kapasitas=int(r["alt_kapasitas"]) - int(r["alt_terisi"]),
+                lat=float(r["alt_lat"]),
+                lon=float(r["alt_lon"]),
+                jarak_meter=float(r["alt_jarak_meter"]),
+                menyeberang_sungai=bool(r["alt_menyeberang_sungai"]),
+            )
+            if r["alt_id_posko"] is not None
+            else None,
         )
         for r in rows
     ]
 
+
+@app.get(
+    "/api/analisis/posko-terdekat-awas",
+    response_model=PoskoTerdekatAwasResponse,
+    tags=["5 Query Spasial PostGIS"],
+)
+def query_posko_terdekat_awas(
+    id_sensor: Optional[int] = Query(
+        None,
+        description="Opsional: filter hanya untuk 1 id_sensor berstatus AWAS tertentu",
+    ),
+    db: Session = Depends(get_db),
+):
+    items = ambil_posko_terdekat_awas(db, id_sensor)
     return PoskoTerdekatAwasResponse(
         query_name="Posko Terdekat dari Sensor Berstatus AWAS",
         postgis_function="ORDER BY posko.lokasi <-> sensor.lokasi LIMIT 1 + ST_Distance + ST_MakeLine",
@@ -658,9 +714,14 @@ def query_evakuasi_warga(
     db: Session = Depends(get_db),
 ):
     # Cari 4 posko terbaik dalam jangkauan layanan:
-    #   1. utamakan posko di SISI SUNGAI UTAMA YANG SAMA (garis warga->posko tidak memotong Bengawan Solo)
-    #   2. utamakan posko yang masih punya sisa kapasitas
-    #   3. urutkan berdasarkan jarak rute
+    #   1. posko penuh selalu di urutan akhir
+    #   2. utamakan posko di SISI SUNGAI UTAMA YANG SAMA (garis warga->posko tidak memotong Bengawan Solo)
+    #   3. utamakan posko dengan keterisian di bawah AMBANG_HUNIAN_PERSEN
+    #   4. urutkan berdasarkan jarak rute
+    # Akibatnya warga hanya diarahkan menyeberang sungai jika semua posko di sisinya sudah penuh.
+    #
+    # urutan_tanpa_hunian adalah urutan jika keterisian diabaikan. Jika posko nomor 1 di urutan itu
+    # berbeda dari posko terpilih, warga sedang dialihkan dan alasannya dikirim di "pengalihan".
     # Jika posko di seberang sungai, rute dibelokkan lewat jembatan dengan total jarak terpendek:
     #   warga -> jembatan -> posko
     rows = db.execute(
@@ -702,8 +763,26 @@ def query_evakuasi_warga(
                     ORDER BY ST_Distance(k.warga, jb.lokasi) + ST_Distance(jb.lokasi, k.lokasi)
                     LIMIT 1
                 ) j ON TRUE
+            ),
+            peringkat AS (
+                SELECT
+                    r.*,
+                    ROW_NUMBER() OVER (
+                        ORDER BY
+                            (terisi >= kapasitas) ASC,
+                            menyeberang_sungai ASC,
+                            (terisi * 100 >= kapasitas * :ambang) ASC,
+                            jarak_rute ASC,
+                            id_posko ASC
+                    ) AS urutan,
+                    ROW_NUMBER() OVER (
+                        ORDER BY menyeberang_sungai ASC, jarak_rute ASC, id_posko ASC
+                    ) AS urutan_tanpa_hunian
+                FROM rute r
             )
             SELECT
+                urutan,
+                urutan_tanpa_hunian,
                 id_posko,
                 nama_posko,
                 kapasitas,
@@ -725,15 +804,12 @@ def query_evakuasi_warga(
                         ELSE ST_MakeLine(warga::geometry, lokasi::geometry)
                     END
                 )::json AS garis_geojson
-            FROM rute
-            ORDER BY
-                menyeberang_sungai ASC,
-                (kapasitas > terisi) DESC,
-                jarak_rute ASC
-            LIMIT 4;
+            FROM peringkat
+            WHERE urutan <= 4 OR urutan_tanpa_hunian = 1
+            ORDER BY urutan;
             """
         ),
-        {"lat": lat, "lon": lon, "maks": MAX_JARAK_EVAKUASI_M},
+        {"lat": lat, "lon": lon, "maks": MAX_JARAK_EVAKUASI_M, "ambang": AMBANG_HUNIAN_PERSEN},
     ).mappings().all()
 
     if not rows:
@@ -784,13 +860,27 @@ def query_evakuasi_warga(
             "google_maps_url": build_google_maps_dir_url(lat, lon, p_lat, p_lon),
         }
 
-    formatted = [serialize_posko(r) for r in rows]
+    formatted = [serialize_posko(r) for r in rows if r["urutan"] <= 4]
+
+    semula = next(r for r in rows if r["urutan_tanpa_hunian"] == 1)
+    pengalihan = None
+    if semula["urutan"] != 1:
+        pengalihan = {
+            "id_posko": semula["id_posko"],
+            "nama_posko": semula["nama_posko"],
+            "kapasitas": int(semula["kapasitas"]),
+            "terisi": int(semula["terisi"]),
+            "jarak_meter": float(semula["jarak_meter"]),
+        }
+
     return {
         "query_name": "Rute Evakuasi Posko Terdekat untuk Warga",
         "postgis_function": "ST_DWithin + ST_Intersects(garis, sungai utama) + jembatan terdekat (ST_Distance) + ST_MakeLine",
         "titik_warga": {"lat": lat, "lon": lon},
         "dalam_zona_rawan": zona_warga is not None,
         "zona_warga": dict(zona_warga) if zona_warga else None,
+        "ambang_hunian_persen": AMBANG_HUNIAN_PERSEN,
+        "pengalihan": pengalihan,
         "posko_terdekat": formatted[0],
         "alternatif": formatted[1:],
     }
@@ -1634,58 +1724,7 @@ def _update_sensor_status_handler(
 
     posko_terdekat = None
     if payload.status.value == "AWAS":
-        nearest_row = db.execute(
-            text(
-                """
-                SELECT
-                    s.id_sensor,
-                    s.nama_sensor,
-                    s.status,
-                    s.ketinggian_air_cm,
-                    ST_Y(s.lokasi::geometry) AS sensor_lat,
-                    ST_X(s.lokasi::geometry) AS sensor_lon,
-                    p.id_posko,
-                    p.nama_posko,
-                    p.kapasitas,
-                    p.terisi,
-                    GREATEST(0, p.kapasitas - p.terisi) AS sisa_kapasitas,
-                    ST_Y(p.lokasi::geometry) AS posko_lat,
-                    ST_X(p.lokasi::geometry) AS posko_lon,
-                    ROUND(ST_Distance(s.lokasi, p.lokasi)::numeric, 2) AS jarak_meter,
-                    ST_AsGeoJSON(
-                        ST_MakeLine(s.lokasi::geometry, p.lokasi::geometry)
-                    )::json AS garis_geojson
-                FROM sensor s
-                CROSS JOIN LATERAL (
-                    SELECT id_posko, nama_posko, kapasitas, terisi, lokasi
-                    FROM posko
-                    ORDER BY lokasi <-> s.lokasi
-                    LIMIT 1
-                ) AS p
-                WHERE s.id_sensor = :id_sensor
-                """
-            ),
-            {"id_sensor": id_sensor},
-        ).mappings().first()
-
-        if nearest_row:
-            posko_terdekat = PoskoTerdekatAwasItem(
-                id_sensor=nearest_row["id_sensor"],
-                nama_sensor=nearest_row["nama_sensor"],
-                status=nearest_row["status"],
-                ketinggian_air_cm=int(nearest_row["ketinggian_air_cm"]),
-                sensor_lat=float(nearest_row["sensor_lat"]),
-                sensor_lon=float(nearest_row["sensor_lon"]),
-                id_posko=nearest_row["id_posko"],
-                nama_posko=nearest_row["nama_posko"],
-                kapasitas=int(nearest_row["kapasitas"]),
-                terisi=int(nearest_row["terisi"]),
-                sisa_kapasitas=int(nearest_row["sisa_kapasitas"]),
-                posko_lat=float(nearest_row["posko_lat"]),
-                posko_lon=float(nearest_row["posko_lon"]),
-                jarak_meter=float(nearest_row["jarak_meter"]),
-                garis_geojson=nearest_row["garis_geojson"],
-            )
+        posko_terdekat = next(iter(ambil_posko_terdekat_awas(db, id_sensor)), None)
 
     return SensorUpdateResponse(
         id_sensor=updated["id_sensor"],

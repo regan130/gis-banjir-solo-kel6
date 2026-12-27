@@ -12,7 +12,7 @@
   const isMobile = () => window.matchMedia("(max-width: 760px)").matches;
 
   const st = {
-    data: null, summary: null, warnings: [], warnIdx: 0,
+    data: null, summary: null, hujan: null, warnings: [], warnIdx: 0,
     loc: null, radius: 1500, view: "memuat", prevView: "cari",
     radiusRes: null, evak: null, items: [], sel: 0,
     kosong: null, sempadanOn: false, sempadanGeo: null, picking: false, busy: false,
@@ -47,6 +47,36 @@
     const s = String(status || "NORMAL").toUpperCase();
     const cls = s === "AWAS" ? "chip--awas" : s === "SIAGA" ? "chip--solid-siaga" : s === "WASPADA" ? "chip--solid-waspada" : "chip--solid-normal";
     return `<span class="chip ${cls}">${s}</span>`;
+  }
+  const HUNIAN_CLS = { PENUH: "is-full", HAMPIR_PENUH: "is-hampir", TERSEDIA: "" };
+  function sisaText(p) {
+    const h = S.hunian(p);
+    if (h.kode === "PENUH") return "Penuh";
+    return `Sisa ${S.fmt.num(p.sisa_kapasitas)} tempat${h.kode === "HAMPIR_PENUH" ? " · hampir penuh" : ""}`;
+  }
+  /** Alasan posko ini yang ditampilkan: dialihkan, hampir penuh, atau penuh. */
+  function hunianAlerts(p) {
+    const h = S.hunian(p);
+    const asal = st.sel === 0 && st.evak ? st.evak.pengalihan : null;
+    let html = "";
+    if (asal) {
+      const a = S.hunian(asal);
+      const alasan = a.kode === "PENUH" ? "sudah penuh" : `sudah terisi ${a.pct}%`;
+      html += `<div class="alert alert--info">${S.icon("route")}<span>Dialihkan dari <b>${S.esc(S.fmt.poskoName(asal.nama_posko))}</b> (${S.fmt.meter(asal.jarak_meter).replace(" ", "&nbsp;")}) karena ${alasan}.</span></div>`;
+    }
+    if (h.kode === "PENUH") {
+      // Posko penuh selalu di urutan akhir, jadi bila urutan pertama penuh berarti semuanya penuh
+      const semua = S.hunian(st.items[0]).kode === "PENUH";
+      html += `<div class="alert alert--danger">${S.icon("alert")}<span>${semua ? "Semua posko di sekitar Anda penuh." : "Posko ini penuh. Pilih posko lain."}</span></div>`;
+    } else if (h.kode === "HAMPIR_PENUH") {
+      html += `<div class="alert alert--warning">${S.icon("alert")}<span>Posko ini hampir penuh, terisi ${h.pct}%. Siapkan posko cadangan.</span></div>`;
+    }
+    return html;
+  }
+  function hujanRow() {
+    const p = st.hujan;
+    if (!p || !p.tersedia) return "";
+    return `<div class="hujan-row ${p.tingkat === "NORMAL" ? "" : "is-waspada"}"><div class="hujan-row__isi"><span>Hujan 24 jam ke depan</span><b>${S.esc(S.hujanPuncak(p))}</b></div><div class="hujan-row__sumber">${S.esc(S.hujanSumber(p))}</div></div>`;
   }
   const btnArrow = (label) => `<span>${label}</span>${S.icon("arrow-right")}`;
 
@@ -84,15 +114,16 @@
         </div>
         ${radiusBlock()}
         <div class="status-row"><span>Status Solo Raya</span>${statusChip(st.summary && st.summary.status_siaga_tertinggi)}</div>
+        ${hujanRow()}
         <button type="button" class="btn btn--primary btn--lg btn--block" data-act="evakuasi">${btnArrow("Evakuasi Sekarang")}</button>`;
     },
     radius() {
       const r = st.radiusRes;
       const items = r ? r.items : [];
       const list = items.map((p, i) => `
-        <li class="posko-item ${p.sisa_kapasitas <= 0 ? "is-full" : ""}" data-act="radius-posko" data-id="${p.id_posko}" tabindex="0">
+        <li class="posko-item ${HUNIAN_CLS[S.hunian(p).kode]}" data-act="radius-posko" data-id="${p.id_posko}" tabindex="0">
           <span class="posko-item__no">${String(i + 1).padStart(2, "0")}</span>
-          <span><span class="posko-item__name">${S.esc(S.fmt.poskoName(p.nama_posko))}</span><br><span class="posko-item__sub">${p.sisa_kapasitas > 0 ? `Sisa ${S.fmt.num(p.sisa_kapasitas)} tempat` : "Penuh"}</span></span>
+          <span><span class="posko-item__name">${S.esc(S.fmt.poskoName(p.nama_posko))}</span><br><span class="posko-item__sub">${sisaText(p)}</span></span>
           <span class="posko-item__dist num">${S.fmt.meter(p.jarak_meter)}</span>
         </li>`).join("");
       return `
@@ -110,7 +141,7 @@
       const pct = Math.min(100, (p.terisi / Math.max(1, p.kapasitas)) * 100);
       const zona = st.evak && st.evak.dalam_zona_rawan ? zonaWargaText(st.evak.zona_warga) : "";
       return `
-        <span class="eyebrow eyebrow--accent">${st.sel === 0 ? "Posko terdekat" : "Posko alternatif"}</span>
+        <span class="eyebrow eyebrow--accent">${st.sel !== 0 ? "Posko alternatif" : st.evak && st.evak.pengalihan ? "Posko pengalihan" : "Posko terdekat"}</span>
         <h1 class="title-lg panel__title">${S.esc(S.fmt.poskoName(p.nama_posko))}</h1>
         <div class="stat-pair">
           <div class="stat-box"><div class="stat-box__label">${p.menyeberang_sungai ? "Jarak via jembatan" : "Jarak lurus"}</div><div class="stat-box__value num">${S.fmt.meter(p.jarak_meter)}</div></div>
@@ -119,22 +150,22 @@
         <div><div class="terisi-row"><span>Terisi</span><b class="num">${S.fmt.num(p.terisi)} / ${S.fmt.num(p.kapasitas)}</b></div><div class="bar"><span style="width:${pct}%"></span></div></div>
         ${zona ? `<div class="alert alert--danger">${S.icon("alert")}<span>Anda di zona rawan ${S.esc(zona)}</span></div>` : ""}
         ${p.menyeberang_sungai && p.nama_jembatan ? `<div class="alert alert--info">${S.icon("info")}<span>Posko di seberang Bengawan Solo. Seberangi lewat <b>${S.esc(p.nama_jembatan)}</b>.</span></div>` : ""}
-        ${!p.tersedia ? `<div class="alert alert--danger">${S.icon("alert")}<span>Semua posko di sekitar Anda penuh.</span></div>` : ""}
+        ${hunianAlerts(p)}
         <p class="walk-note">± ${S.fmt.walkMin(p.jarak_meter)} menit jalan kaki · perkiraan dari jarak garis peta, rute jalan bisa lebih jauh.</p>
         <a class="btn btn--primary btn--lg btn--block" href="${S.esc(p.google_maps_url)}" target="_blank" rel="noopener">${btnArrow("Buka Rute di Google Maps")}</a>
         <button type="button" class="btn btn--ghost btn--block" data-act="lain">Lihat Posko Lain</button>`;
     },
     lain() {
       const list = st.items.map((p, i) => `
-        <li class="posko-item ${p.sisa_kapasitas <= 0 ? "is-full" : ""}" data-act="pilih" data-i="${i}" tabindex="0">
+        <li class="posko-item ${HUNIAN_CLS[S.hunian(p).kode]}" data-act="pilih" data-i="${i}" tabindex="0">
           <span class="posko-item__no">${String(i + 1).padStart(2, "0")}</span>
-          <span><span class="posko-item__name">${S.esc(S.fmt.poskoName(p.nama_posko))}</span><br><span class="posko-item__sub">${p.sisa_kapasitas > 0 ? `Sisa ${S.fmt.num(p.sisa_kapasitas)} tempat` : "Penuh"}${p.menyeberang_sungai ? " · lewat jembatan" : ""}</span></span>
+          <span><span class="posko-item__name">${S.esc(S.fmt.poskoName(p.nama_posko))}</span><br><span class="posko-item__sub">${sisaText(p)}${p.menyeberang_sungai ? " · lewat jembatan" : ""}</span></span>
           <span class="posko-item__dist num">${S.fmt.meter(p.jarak_meter)}</span>
         </li>`).join("");
       return `
         <span class="eyebrow">Posko lain</span>
         <h1 class="title-lg panel__title">Pilih posko evakuasi</h1>
-        <p class="panel__lead">Diurutkan dari sisi sungai yang sama, sisa tempat, lalu jarak.</p>
+        <p class="panel__lead">Diurutkan dari sisi sungai yang sama, keterisian di bawah ${S.AMBANG_HUNIAN}%, lalu jarak. Posko penuh di urutan akhir.</p>
         <ul class="posko-list">${list}</ul>
         <button type="button" class="btn btn--soft btn--block" data-act="kembali-hasil">${S.icon("chevron-left")}<span>Kembali</span></button>`;
     },
@@ -201,6 +232,9 @@
   /* ------------------------------------------------------------------ */
   /* Banner & detail peringatan                                          */
   /* ------------------------------------------------------------------ */
+  // Banjir yang sedang terjadi (AWAS) tidak boleh tertutup peringatan potensi hujan yang lebih baru
+  const BAHAYA = ["WASPADA", "SIAGA", "AWAS", "KRITIS"];
+  const urutBahaya = (items) => (items || []).slice().sort((a, b) => BAHAYA.indexOf(b.tingkat_bahaya) - BAHAYA.indexOf(a.tingkat_bahaya));
   function renderBanner() {
     const slot = $("#banner-slot");
     const n = st.warnings.length;
@@ -477,7 +511,7 @@
         <h3 class="posko-pop__name">${S.esc(p.nama_posko)}</h3>
         <div class="posko-pop__row"><span>Terisi</span><b class="num">${S.fmt.num(p.terisi)} / ${S.fmt.num(p.kapasitas)} orang</b></div>
         <div class="bar"><span style="width:${pct}%"></span></div>
-        <div class="posko-pop__row"><span>Sisa tempat</span><b class="num">${p.sisa_kapasitas > 0 ? `${S.fmt.num(p.sisa_kapasitas)} jiwa` : "Penuh"}</b></div>
+        <div class="posko-pop__row"><span>Sisa tempat</span><b class="num">${p.sisa_kapasitas > 0 ? `${S.fmt.num(p.sisa_kapasitas)} jiwa${S.hunian(p).kode === "HAMPIR_PENUH" ? " · hampir penuh" : ""}` : "Penuh"}</b></div>
         <a class="btn btn--primary btn--sm btn--block" style="margin-top:10px" href="${gmaps}" target="_blank" rel="noopener">${S.icon("nav")}<span>Petunjuk arah</span></a>`)
       .openOn(peta.map);
   });
@@ -577,9 +611,10 @@
   /* ------------------------------------------------------------------ */
   async function refreshWarnings() {
     try {
-      const [w, sum] = await Promise.all([S.api("/api/peringatan?active_only=true"), S.api("/api/summary")]);
+      const [w, sum, hujan] = await Promise.all([S.api("/api/peringatan?active_only=true"), S.api("/api/summary"), S.api("/api/prakiraan-hujan").catch(() => st.hujan)]);
+      st.hujan = hujan;
       const prevIds = st.warnings.map((x) => x.id_peringatan).join(",");
-      st.warnings = w.items || [];
+      st.warnings = urutBahaya(w.items);
       st.summary = sum;
       if (st.warnIdx >= st.warnings.length) st.warnIdx = 0;
       const newIds = st.warnings.map((x) => x.id_peringatan).join(",");
@@ -602,8 +637,8 @@
     S.hydrateIcons();
     setView("memuat");
     try {
-      const [layers, sum, warn] = await Promise.all([S.PetaSiaga.fetchLayers(), S.api("/api/summary"), S.api("/api/peringatan?active_only=true")]);
-      st.data = layers; st.summary = sum; st.warnings = warn.items || [];
+      const [layers, sum, warn, hujan] = await Promise.all([S.PetaSiaga.fetchLayers(), S.api("/api/summary"), S.api("/api/peringatan?active_only=true"), S.api("/api/prakiraan-hujan").catch(() => null)]);
+      st.data = layers; st.hujan = hujan; st.summary = sum; st.warnings = urutBahaya(warn.items);
       peta.setData(layers);
       const b = peta.studyBounds();
       if (b) peta.map.fitBounds(b, isMobile() ? { paddingTopLeft: [10, 150], paddingBottomRight: [10, Math.round(window.innerHeight * 0.45)] } : { paddingTopLeft: [420, 100], paddingBottomRight: [80, 30] });

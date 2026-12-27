@@ -15,6 +15,15 @@
   S.TINGKAT = ["RENDAH", "SEDANG", "TINGGI", "KRITIS"];
   S.TINGKAT_COLOR = { RENDAH: "#E3B21C", SEDANG: "#E87A24", TINGGI: "#D92B2B", KRITIS: "#7F1D1D" };
   S.AMBANG = { WASPADA: 150, SIAGA: 200, AWAS: 250 };
+  S.AMBANG_HUNIAN = 85; // persen; sama dengan AMBANG_HUNIAN_PERSEN di backend/main.py
+  /** Keterisian posko. Mulai dari ambang hunian, warga dialihkan ke posko lain. */
+  S.hunian = ({ terisi, kapasitas }) => {
+    const isi = Number(terisi || 0), kap = Math.max(1, Number(kapasitas || 0));
+    const pct = Math.floor((isi * 100) / kap);
+    if (isi >= kap) return { kode: "PENUH", label: "Penuh", pct };
+    if (isi * 100 >= kap * S.AMBANG_HUNIAN) return { kode: "HAMPIR_PENUH", label: "Hampir penuh", pct };
+    return { kode: "TERSEDIA", label: "Tersedia", pct };
+  };
   S.RADIUS_MIN = 500;
   S.RADIUS_MAX = 10000;
   S.WALK_M_PER_MIN = 80; // ±4,8 km/jam — perkiraan jalan kaki
@@ -143,6 +152,26 @@
 
   S.esc = (v) => String(v === null || v === undefined ? "" : v)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+  /* ---------------- Prakiraan hujan (kategori per 3 jam, tanpa milimeter) ---------------- */
+  S.HUJAN = {
+    TIDAK_HUJAN: { label: "Tidak hujan", tinggi: 8, warna: "var(--line)" },
+    RINGAN: { label: "Hujan ringan", tinggi: 38, warna: "var(--blue)" },
+    SEDANG: { label: "Hujan sedang", tinggi: 70, warna: "#E3B21C" },
+    LEBAT: { label: "Hujan lebat", tinggi: 100, warna: "#E87A24" },
+  };
+  /** BMKG wajib dicantumkan sebagai sumber; data simulasi tidak boleh mengatasnamakan BMKG. */
+  S.hujanSumber = (p) => {
+    if (p.sumber === "SIMULASI") return "Data simulasi, bukan prakiraan BMKG";
+    const waktu = p.diperbarui_pada ? ` · diambil ${S.fmt.timeAgo(p.diperbarui_pada)}` : "";
+    return `Sumber: BMKG${waktu}${p.galat ? ` · ${p.galat}` : ""}`;
+  };
+  S.hujanPuncak = (p) => (p.puncak.kategori === "TIDAK_HUJAN" ? "Tidak hujan" : `${p.puncak.cuaca}, ${S.fmt.jam(p.puncak.waktu)}`);
+  S.hujanStrip = (p) => `<div class="hujan-strip">${p.slot.map((s) => {
+    const h = S.HUJAN[s.kategori], jam = S.fmt.jam(s.waktu);
+    const ket = `${jam}: ${h.label}${s.wilayah_hujan ? ` (${s.wilayah_hujan} wilayah hujan)` : ""}`;
+    return `<div class="hujan-strip__slot" role="img" title="${ket}" aria-label="${ket}"><div class="hujan-strip__kolom"><span style="height:${h.tinggi}%;background:${h.warna}"></span></div><span class="hujan-strip__jam num">${jam.slice(0, 2)}</span></div>`;
+  }).join("")}</div>`;
 
   /* ---------------- Ikon (gaya Lucide, lisensi ISC) ---------------- */
   const P = {

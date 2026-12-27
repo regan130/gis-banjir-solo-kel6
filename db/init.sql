@@ -132,3 +132,48 @@ CREATE TABLE IF NOT EXISTS surat_pengantar (
 
 CREATE INDEX IF NOT EXISTS idx_surat_dibuat
     ON surat_pengantar (dibuat_pada DESC);
+
+-- 10. Tabel Wilayah Prakiraan (Geometri Titik / Point)
+--     Kelurahan yang prakiraan hujannya diambil dari BMKG. adm4 = kode wilayah tingkat IV, nama dan
+--     koordinat dari respons BMKG. HULU: hujan di sini menaikkan air di hilir. KORIDOR: di sekitar
+--     zona rawan. Baris acuan diisi di sini, bukan di seed.sql, supaya database lama ikut mendapatkannya.
+CREATE TABLE IF NOT EXISTS wilayah_prakiraan (
+    adm4               VARCHAR(13)  PRIMARY KEY,
+    nama               VARCHAR(80)  NOT NULL,
+    kecamatan          VARCHAR(80)  NOT NULL,
+    kabupaten          VARCHAR(80)  NOT NULL,
+    bagian             VARCHAR(10)  NOT NULL CHECK (bagian IN ('HULU', 'KORIDOR')),
+    lokasi             GEOGRAPHY(Point, 4326) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_wilayah_prakiraan_lokasi
+    ON wilayah_prakiraan USING GIST (lokasi);
+
+INSERT INTO wilayah_prakiraan (adm4, nama, kecamatan, kabupaten, bagian, lokasi) VALUES
+    ('33.12.12.2001', 'Sendang',     'Wonogiri',     'Wonogiri',    'HULU',    ST_SetSRID(ST_MakePoint(110.89964, -7.85010), 4326)::geography),
+    ('33.11.05.2001', 'Tanjungrejo', 'Nguter',       'Sukoharjo',   'HULU',    ST_SetSRID(ST_MakePoint(110.93207, -7.76554), 4326)::geography),
+    ('33.11.09.2005', 'Langenharjo', 'Grogol',       'Sukoharjo',   'KORIDOR', ST_SetSRID(ST_MakePoint(110.81071, -7.61261), 4326)::geography),
+    ('33.72.03.1002', 'Semanggi',    'Pasar Kliwon', 'Surakarta',   'KORIDOR', ST_SetSRID(ST_MakePoint(110.83698, -7.58377), 4326)::geography),
+    ('33.72.04.1005', 'Sewu',        'Jebres',       'Surakarta',   'KORIDOR', ST_SetSRID(ST_MakePoint(110.84365, -7.57309), 4326)::geography),
+    ('33.72.04.1006', 'Pucangsawit', 'Jebres',       'Surakarta',   'KORIDOR', ST_SetSRID(ST_MakePoint(110.85302, -7.56844), 4326)::geography),
+    ('33.13.11.2005', 'Ngringo',     'Jaten',        'Karanganyar', 'KORIDOR', ST_SetSRID(ST_MakePoint(110.87441, -7.55684), 4326)::geography),
+    ('33.13.14.2005', 'Kemiri',      'Kebakkramat',  'Karanganyar', 'KORIDOR', ST_SetSRID(ST_MakePoint(110.89357, -7.52498), 4326)::geography)
+ON CONFLICT (adm4) DO NOTHING;
+
+-- 11. Tabel Prakiraan Hujan (kategori cuaca BMKG per 3 jam, tanpa angka milimeter)
+--     Baris SIMULASI dibuat petugas untuk demo dan tidak pernah menimpa baris BMKG.
+CREATE TABLE IF NOT EXISTS prakiraan_hujan (
+    id_prakiraan       SERIAL PRIMARY KEY,
+    adm4               VARCHAR(13)  NOT NULL REFERENCES wilayah_prakiraan(adm4) ON DELETE CASCADE,
+    waktu              TIMESTAMP WITH TIME ZONE NOT NULL,
+    cuaca              VARCHAR(60)  NOT NULL,
+    kategori           VARCHAR(12)  NOT NULL
+                       CHECK (kategori IN ('TIDAK_HUJAN', 'RINGAN', 'SEDANG', 'LEBAT')),
+    sumber             VARCHAR(10)  NOT NULL DEFAULT 'BMKG'
+                       CHECK (sumber IN ('BMKG', 'SIMULASI')),
+    diambil_pada       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    UNIQUE (adm4, waktu, sumber)
+);
+
+CREATE INDEX IF NOT EXISTS idx_prakiraan_waktu
+    ON prakiraan_hujan (sumber, waktu);

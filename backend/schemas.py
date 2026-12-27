@@ -196,6 +196,18 @@ class PoskoRadiusResponse(BaseModel):
     items: List[PoskoRadiusItem]
 
 
+class PoskoAlternatifItem(BaseModel):
+    id_posko: int
+    nama_posko: str
+    kapasitas: int
+    terisi: int
+    sisa_kapasitas: int
+    lat: float
+    lon: float
+    jarak_meter: float
+    menyeberang_sungai: bool
+
+
 class PoskoTerdekatAwasItem(BaseModel):
     id_sensor: int
     nama_sensor: str
@@ -212,6 +224,7 @@ class PoskoTerdekatAwasItem(BaseModel):
     posko_lon: float
     jarak_meter: float
     garis_geojson: Dict[str, Any]
+    posko_alternatif: Optional[PoskoAlternatifItem] = None  # terisi jika posko terdekat hampir penuh
 
 
 class PoskoTerdekatAwasResponse(BaseModel):
